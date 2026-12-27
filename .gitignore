@@ -32,7 +32,16 @@ coverage/
 tmp/
 
 # --- Stack ---
-# TODO(bootstrap): adicionar entradas da stack (node_modules/, target/, .venv/, dist/, bin/ ...)
+bin/
+web/node_modules/
+web/dist/
+*.test
+*.out
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+/config/
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/

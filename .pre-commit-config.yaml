@@ -33,3 +33,12 @@ repos:
       - id: conventional-pre-commit
         stages: [commit-msg]
         args: [--strict, feat, fix, refactor, perf, test, docs, build, ci, chore, revert, style]
+
+  - repo: local
+    hooks:
+      - id: fmt-check
+        name: just fmt-check
+        entry: just fmt-check
+        language: system
+        pass_filenames: false
+        files: \.(go|ts|tsx|js|jsx|json|css)$

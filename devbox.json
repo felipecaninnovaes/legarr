@@ -5,7 +5,11 @@
     "gitleaks@latest",
     "pre-commit@latest",
     "gh@latest",
-    "git@latest"
+    "git@latest",
+    "go@1.27",
+    "golangci-lint@2",
+    "nodejs@26",
+    "pnpm@11"
   ],
   "shell": {
     "scripts": {

@@ -6,3 +6,4 @@ Decisões difíceis de reverter, com contexto e alternativas. Crie com `/adr`. M
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Registrar decisões arquiteturais com ADRs | aceito |
 | [0002](0002-ai-development-foundation.md) | Fundação para desenvolvimento assistido por IA | aceito |
+| [0003](0003-go-react-single-binary-stack.md) | Stack: Go + React em binário único, SQLite, Docker | aceito |
