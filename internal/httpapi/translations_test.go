@@ -77,8 +77,17 @@ func newAPI(t *testing.T, r translation.JobRunner) api {
 
 func (a api) do(t *testing.T, method, target, body string) (int, jobBody) {
 	t.Helper()
+	return a.doWithType(t, method, target, "application/json", body)
+}
+
+func (a api) doWithType(t *testing.T, method, target, contentType, body string) (int, jobBody) {
+	t.Helper()
 	rec := httptest.NewRecorder()
-	a.handler.ServeHTTP(rec, httptest.NewRequest(method, target, strings.NewReader(body)))
+	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	a.handler.ServeHTTP(rec, req)
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
 		t.Errorf("%s %s: Content-Type = %q", method, target, ct)
 	}
@@ -172,6 +181,21 @@ func TestInvalidBody(t *testing.T) {
 		if code, b := a.do(t, http.MethodPost, "/api/translations", body); code != http.StatusBadRequest || b.Error == "" {
 			t.Errorf("POST %.40q = %d %+v", body, code, b)
 		}
+	}
+}
+
+// Browsers send text/plain and form bodies cross-site without a CORS
+// preflight; requiring JSON stops other sites from queuing jobs (CSRF).
+func TestPostRequiresJSON(t *testing.T) {
+	a := newAPI(t, stubRunner{})
+	body := pathBody(filepath.Join(a.media, "a.mkv"))
+	for _, ct := range []string{"", "text/plain", "text/plain;charset=UTF-8", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x"} {
+		if code, b := a.doWithType(t, http.MethodPost, "/api/translations", ct, body); code != http.StatusUnsupportedMediaType || b.Error == "" {
+			t.Errorf("Content-Type %q: %d %+v", ct, code, b)
+		}
+	}
+	if code, _ := a.doWithType(t, http.MethodPost, "/api/translations", "application/json; charset=utf-8", body); code != http.StatusAccepted {
+		t.Errorf("application/json with charset: %d", code)
 	}
 }
 

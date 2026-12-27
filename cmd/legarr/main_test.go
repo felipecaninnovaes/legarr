@@ -33,7 +33,9 @@ func (noTracks) Extract(context.Context, string, translation.Track) ([]byte, err
 func serve(t *testing.T, h http.Handler, method, target, body string) (int, string) {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(method, target, strings.NewReader(body)))
+	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(rec, req)
 	return rec.Code, rec.Body.String()
 }
 

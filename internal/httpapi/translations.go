@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"time"
 
@@ -88,6 +89,12 @@ func (h translationsHandler) available(w http.ResponseWriter) bool {
 // create handles POST /api/translations {"path": "/abs/video.mkv"} (R10).
 func (h translationsHandler) create(w http.ResponseWriter, r *http.Request) {
 	if !h.available(w) {
+		return
+	}
+	// Browsers send text/plain and form bodies cross-site without a CORS
+	// preflight; requiring JSON keeps other sites from queuing jobs.
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBody))

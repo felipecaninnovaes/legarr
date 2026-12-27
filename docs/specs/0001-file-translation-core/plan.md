@@ -67,7 +67,7 @@ Pontos a **não** copiar: `main.go` lê `LEGARR_ADDR` direto com `os.Getenv`. El
 
 ## Contratos alterados
 - **API HTTP nova** (aditiva, nada existente muda):
-  - `POST /api/translations` `{"path": "/abs/video.mkv"}` → `202` (novo) ou `200` (existente) com o job; `400 {"error"}`; `503 {"error", "missing": [...]}`.
+  - `POST /api/translations` `{"path": "/abs/video.mkv"}` → `202` (novo) ou `200` (existente) com o job; `400 {"error"}`; `415` se o `Content-Type` não for `application/json` (proteção contra CSRF: o navegador exige preflight de CORS); `503 {"error", "missing": [...]}`.
   - `GET /api/translations/{id}` → `200` ou `404 {"error"}`. Formato do job:
     ```json
     {"id": "a1b2…", "status": "running", "path": "/media/tv/Show S01E01.mkv",
