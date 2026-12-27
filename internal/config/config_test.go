@@ -210,3 +210,110 @@ func TestSecretRedacted(t *testing.T) {
 		t.Error("empty secret should print empty")
 	}
 }
+
+const instancesYAML = `
+instances:
+  - name: sonarr-tv
+    type: sonarr
+    url: http://sonarr:8989
+    api_key: sonarr-key
+    webhook_token: tv-token
+    path_mappings:
+      - from: /data/tv
+        to: /tv
+  - name: radarr
+    type: radarr
+    url: https://radarr.example.com/
+    api_key: radarr-key
+    path_mappings:
+      - {from: /data/movies, to: /movies}
+`
+
+// CA1: Sonarr and Radarr instances load with every field.
+func TestInstances(t *testing.T) {
+	cfg, _, err := Load(writeConfig(t, instancesYAML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Instances) != 2 {
+		t.Fatalf("Instances = %+v", cfg.Instances)
+	}
+	tv, movies := cfg.Instances[0], cfg.Instances[1]
+	if tv.Name != "sonarr-tv" || tv.Type != InstanceSonarr || tv.URL != "http://sonarr:8989" ||
+		tv.APIKey.Reveal() != "sonarr-key" || tv.WebhookToken.Reveal() != "tv-token" ||
+		!slices.Equal(tv.PathMappings, []PathMapping{{From: "/data/tv", To: "/tv"}}) {
+		t.Errorf("sonarr instance = %+v", tv)
+	}
+	if movies.Name != "radarr" || movies.Type != InstanceRadarr || movies.URL != "https://radarr.example.com/" ||
+		movies.APIKey.Reveal() != "radarr-key" || movies.WebhookToken != "" ||
+		!slices.Equal(movies.PathMappings, []PathMapping{{From: "/data/movies", To: "/movies"}}) {
+		t.Errorf("radarr instance = %+v", movies)
+	}
+
+	cfg, _, err = Load(writeConfig(t, "media_roots: [/tv]\n"))
+	if err != nil || len(cfg.Instances) != 0 {
+		t.Errorf("no instances: %+v, %v", cfg.Instances, err)
+	}
+}
+
+// CA2: invalid instances stop the server with the file and line.
+func TestInstancesInvalid(t *testing.T) {
+	item := func(fields string) string {
+		return "instances:\n  - name: tv\n    type: sonarr\n    url: http://sonarr:8989\n    api_key: k\n" + fields
+	}
+	tests := []struct {
+		name, content, want, line string
+	}{
+		{"duplicate name", item("") + "  - name: tv\n    type: radarr\n    url: http://radarr:7878\n    api_key: k\n", "already used", "[6:"},
+		{"bad name", "instances:\n  - name: My_TV\n    type: sonarr\n    url: http://s\n    api_key: k\n", "name", "[2:"},
+		{"unknown type", "instances:\n  - name: music\n    type: lidarr\n    url: http://l\n    api_key: k\n", "lidarr", "[3:"},
+		{"url without scheme", "instances:\n  - name: tv\n    type: sonarr\n    url: sonarr:8989\n    api_key: k\n", "url", "[4:"},
+		{"missing api key", "instances:\n  - name: tv\n    type: sonarr\n    url: http://s\n", "api_key", "[2:"},
+		{"relative from", item("    path_mappings:\n      - from: data/tv\n        to: /tv\n"), "from", "[7:"},
+		{"relative to", item("    path_mappings:\n      - from: /data/tv\n        to: tv\n"), "to", "[8:"},
+		{"unknown key", item("    token: x\n"), "token", "[6:"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := writeConfig(t, tt.content)
+			_, _, err := Load(dir)
+			if err == nil {
+				t.Fatal("want error")
+			}
+			msg := err.Error()
+			if !strings.Contains(msg, filepath.Join(dir, FileName)) || !strings.Contains(msg, tt.line) || !strings.Contains(msg, tt.want) {
+				t.Errorf("error %q should cite the file, line %s and %q", msg, tt.line, tt.want)
+			}
+			if strings.Contains(msg, "k\n") {
+				t.Errorf("error quotes the file: %q", msg)
+			}
+		})
+	}
+}
+
+// CA3: instance secrets never show up when the config is printed or logged.
+func TestInstanceSecretsRedacted(t *testing.T) {
+	cfg, _, err := Load(writeConfig(t, instancesYAML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	slog.New(slog.NewJSONHandler(&logs, nil)).Info("config", "cfg", cfg, "instances", cfg.Instances)
+	js, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, out := range map[string]string{
+		"%v":   fmt.Sprintf("%v", cfg),
+		"%+v":  fmt.Sprintf("%+v", cfg),
+		"%#v":  fmt.Sprintf("%#v", cfg),
+		"slog": logs.String(),
+		"json": string(js),
+	} {
+		for _, secret := range []string{"sonarr-key", "radarr-key", "tv-token"} {
+			if strings.Contains(out, secret) {
+				t.Errorf("%s leaks %s: %s", name, secret, out)
+			}
+		}
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -33,6 +34,31 @@ type Config struct {
 	MediaRoots      []string   `yaml:"media_roots"`
 	SourceLanguages []string   `yaml:"source_languages"`
 	Translator      Translator `yaml:"translator"`
+	Instances       []Instance `yaml:"instances"`
+}
+
+// Instance types.
+const (
+	InstanceSonarr = "sonarr"
+	InstanceRadarr = "radarr"
+)
+
+// Instance is a Sonarr or Radarr server that sends webhooks to legarr and
+// gets rescan requests back. Instances exist only in the file (ADR 0005).
+type Instance struct {
+	Name         string        `yaml:"name"`
+	Type         string        `yaml:"type"`
+	URL          string        `yaml:"url"`
+	APIKey       Secret        `yaml:"api_key"`
+	WebhookToken Secret        `yaml:"webhook_token"`
+	PathMappings []PathMapping `yaml:"path_mappings"`
+}
+
+// PathMapping rewrites a path prefix as the instance sees it (From) into the
+// same path as legarr sees it (To).
+type PathMapping struct {
+	From string `yaml:"from"`
+	To   string `yaml:"to"`
 }
 
 // Translator configures the OpenAI-compatible translation provider.
@@ -123,6 +149,7 @@ type fileConfig struct {
 		BatchSize int    `yaml:"batch_size"`
 		Timeout   string `yaml:"timeout"`
 	} `yaml:"translator"`
+	Instances []Instance `yaml:"instances"`
 }
 
 func decode(data []byte) (Config, error) {
@@ -143,6 +170,9 @@ func decode(data []byte) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("%stranslator.timeout: %q is not a duration such as 120s", position(data, "$.translator.timeout"), f.Translator.Timeout)
 	}
+	if err := validateInstances(data, f.Instances); err != nil {
+		return Config{}, err
+	}
 	return Config{
 		MediaRoots:      f.MediaRoots,
 		SourceLanguages: f.SourceLanguages,
@@ -153,7 +183,53 @@ func decode(data []byte) (Config, error) {
 			BatchSize: f.Translator.BatchSize,
 			Timeout:   timeout,
 		},
+		Instances: f.Instances,
 	}, nil
+}
+
+var instanceName = regexp.MustCompile(`^[a-z0-9-]+$`)
+
+// validateInstances checks instances here rather than in validate, because
+// only the raw file can tell the line of each item (CA2).
+func validateInstances(data []byte, instances []Instance) error {
+	seen := map[string]bool{}
+	for i, in := range instances {
+		field := fmt.Sprintf("instances[%d]", i)
+		fail := func(key, format string, args ...any) error {
+			pos := position(data, "$."+field+"."+key)
+			if pos == "" {
+				pos = position(data, "$."+field)
+			}
+			return fmt.Errorf("%s%s.%s: %s", pos, field, key, fmt.Sprintf(format, args...))
+		}
+		switch {
+		case !instanceName.MatchString(in.Name):
+			return fail("name", "%q must use only lowercase letters, digits and hyphens", in.Name)
+		case seen[in.Name]:
+			return fail("name", "%q is already used by another instance", in.Name)
+		case in.Type != InstanceSonarr && in.Type != InstanceRadarr:
+			return fail("type", "%q must be sonarr or radarr", in.Type)
+		case !isHTTPURL(in.URL):
+			return fail("url", "%q must be an http(s) URL", in.URL)
+		case in.APIKey == "":
+			return fail("api_key", "required")
+		}
+		seen[in.Name] = true
+		for j, m := range in.PathMappings {
+			if !filepath.IsAbs(m.From) {
+				return fail(fmt.Sprintf("path_mappings[%d].from", j), "%q must be an absolute path", m.From)
+			}
+			if !filepath.IsAbs(m.To) {
+				return fail(fmt.Sprintf("path_mappings[%d].to", j), "%q must be an absolute path", m.To)
+			}
+		}
+	}
+	return nil
+}
+
+func isHTTPURL(u string) bool {
+	parsed, err := url.Parse(u)
+	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
 }
 
 // position returns "[line:column] " for the node at a YAML path, or "".
@@ -242,11 +318,8 @@ func (c *Config) validate() error {
 	if c.Translator.Timeout <= 0 {
 		return errors.New("translator.timeout: must be positive")
 	}
-	if u := c.Translator.BaseURL; u != "" {
-		parsed, err := url.Parse(u)
-		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-			return fmt.Errorf("translator.base_url: %q must be an http(s) URL", u)
-		}
+	if u := c.Translator.BaseURL; u != "" && !isHTTPURL(u) {
+		return fmt.Errorf("translator.base_url: %q must be an http(s) URL", u)
 	}
 	return nil
 }

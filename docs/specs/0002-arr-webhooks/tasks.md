@@ -8,7 +8,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: nenhum novo (docs)
   - Verificar: `just check`
 
-- [ ] **T2** — `config`: lista `instances` com validação e segredos
+- [x] **T2** — `config`: lista `instances` com validação e segredos
   - Requisitos: R1, R12
   - Arquivos: `internal/config/{config.go,default.yaml,config_test.go}`
   - Teste: `config_test.go::TestInstances` (CA1), `TestInstancesInvalid` (CA2: nome repetido, `type: lidarr`, url sem esquema, `from` relativo, nome fora de `[a-z0-9-]+`, `api_key` vazia; erro cita arquivo e linha), `TestInstanceSecretsRedacted` (CA3)

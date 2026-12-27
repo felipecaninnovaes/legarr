@@ -38,3 +38,18 @@ translator:
   # Maximum time for each request to the provider (e.g. 90s, 2m).
   # Env: LEGARR_TRANSLATOR_TIMEOUT
   timeout: 120s
+
+# Sonarr and Radarr servers. Each one sends a webhook (Settings → Connect →
+# Webhook, URL http://legarr:6868/api/webhooks/<name>, any username,
+# password = webhook_token) when it imports a file, and legarr asks it to
+# rescan once the subtitle is written. There are no environment variables
+# for this list.
+instances: []
+#  - name: sonarr             # lowercase letters, digits and hyphens
+#    type: sonarr             # sonarr or radarr
+#    url: http://sonarr:8989
+#    api_key: ""              # Settings → General → API Key
+#    webhook_token: ""        # long random string; empty disables the webhook
+#    path_mappings:           # paths as the *arr sees them → as legarr does
+#      - from: /data/tv
+#        to: /tv
