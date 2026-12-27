@@ -1,0 +1,20 @@
+# Allowlist: only what the Dockerfile copies reaches the build context.
+*
+!cmd/
+!internal/
+!web/
+!go.mod
+!go.sum
+!docker/entrypoint.sh
+
+# Never sent, even inside an allowed directory.
+**/.git
+**/node_modules
+**/.env
+**/.env.*
+bin/
+web/dist
+config/
+.legarr/
+*.db*
+coverage/

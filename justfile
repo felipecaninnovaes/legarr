@@ -77,6 +77,14 @@ build:
     pnpm -C web build
     go build -trimpath -o bin/legarr ./cmd/legarr
 
+# Constrói a imagem Docker local (opcional: o check não depende de Docker)
+docker-build:
+    docker build --build-arg VERSION=dev -t legarr:dev .
+
+# Constrói a imagem e roda o smoke test (opcional: o check não depende de Docker)
+docker-smoke: docker-build
+    docker/smoke-test.sh legarr:dev dev
+
 # go:embed exige que web/dist exista; cria um placeholder antes do primeiro build
 [private]
 _web-dist:

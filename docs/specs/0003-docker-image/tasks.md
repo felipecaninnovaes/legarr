@@ -20,7 +20,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: coberto pelo smoke test da T4 (`version=` e `legarr stopped`). Em Go só fica `main_test.go`, que continua passando.
   - Verificar: `just check`; `go build -ldflags "-X main.version=x" ./cmd/legarr && ./legarr` mostra `version=x`
 
-- [ ] **T4** — Dockerfile, entrypoint, `.dockerignore` e smoke test
+- [x] **T4** — Dockerfile, entrypoint, `.dockerignore` e smoke test
   - Requisitos: R1, R2, R3, R4, R5, R6 (`HEALTHCHECK`), R9, R16
   - Arquivos: `Dockerfile`, `.dockerignore`, `docker/{entrypoint.sh,smoke-test.sh}`, `justfile` (`docker-build`, `docker-smoke`)
   - Teste: `docker/smoke-test.sh` (CA4, CA5, CA6, CA7, CA8, R5, R11); tamanho da imagem `amd64` registrado na nota de desvio
@@ -48,3 +48,6 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 
 ## Notas de desvio
 <!-- T#: o que mudou em relação ao plano e por quê -->
+- T4: a imagem `amd64` tem 155 MiB descomprimida (`du -sxm /`), ~5 MiB acima do alvo. Quase tudo são as bibliotecas de codec do `ffmpeg` do Alpine (aom, SVT-AV1, libjxl…). O `docker image inspect` mostra 214 MiB porque o image store do containerd soma também os blobs comprimidos, então o smoke test mede com `du`.
+- T4: o `.dockerignore` virou allowlist (só `cmd/`, `internal/`, `web/`, `go.mod`, `go.sum` e o entrypoint), com as exclusões do R16 repetidas por segurança. O contexto foi conferido numa cópia com `.env`, `config/`, `bin/`, `node_modules`, `web/dist` e `.git` falsos: nenhum chegou ao build.
+- T4: o `HEALTHCHECK` ganhou `--start-interval=2s`, para o container ficar `healthy` em segundos em vez de esperar o primeiro intervalo de 30 s.
