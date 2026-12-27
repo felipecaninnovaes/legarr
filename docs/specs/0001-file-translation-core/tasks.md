@@ -20,7 +20,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `tags_test.go::TestSegments` (CA12: `{\an8}{\i1}Hello{\i0} there\Nfriend` → texto `Hello<1> there\nfriend`, render restaura as tags; marcadores faltantes reanexados; tags SRT `<i>`); `ass_test.go::TestASSRoundTrip` (cabeçalhos byte a byte, `Comment:` e `{\p1}` intocados, CRLF, `Format:` em outra ordem)
   - Verificar: `just test internal/subtitle`
 
-- [ ] **T4** — Idiomas, candidatas, detecção de português e escolha da origem
+- [x] **T4** — Idiomas, candidatas, detecção de português e escolha da origem
   - Requisitos: R1, R3, R4
   - Arquivos: `internal/translation/{lang.go,candidates.go,lang_test.go,candidates_test.go}`
   - Teste: `candidates_test.go::TestHasPortuguese` (CA2, CA3, CA4, externa vazia não conta — CA18), `TestSelectSource` (CA5–CA9, `und` inelegível), `TestDiscoverExternal` (nomes `<base>.<lang>[.forced|.sdh].<ext>`)
@@ -85,3 +85,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T1: o ADR 0004 entrou no commit do plano; aqui só o `ffmpeg`. Usei o pacote `ffmpeg-headless` (sem SDL/GTK), mais leve para o CI.
 - T2: `tags.go` (segmentação e marcadores) entrou aqui porque o SRT já precisa dele; a T3 acrescenta o lado ASS. O SRT é renumerado ao gravar, e as linhas de tempo são mantidas.
 - T3: as fixtures ASS ficaram inline nos testes em vez de `testdata/`.
+- T4: no R3, a prioridade dentro do idioma ficou completa > forced/signs, depois comum > SDH, depois externa > embutida. Assim uma externa SDH ou forced perde para uma embutida completa (o R3 lista os critérios, mas não diz qual pesa mais). As portas `Track`/`Prober` foram para `ports.go` já nesta tarefa.
