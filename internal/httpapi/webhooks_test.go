@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/felipecaninnovaes/legarr/internal/arr"
 	"github.com/felipecaninnovaes/legarr/internal/translation"
@@ -284,5 +287,201 @@ func TestWebhookUnconfigured(t *testing.T) {
 	}
 	if rec := a.send(t, hook{instance: "tv", pass: "wrong", body: []byte("{}")}); rec.Code != http.StatusUnauthorized {
 		t.Errorf("unauthenticated: %d, want 401 before 503", rec.Code)
+	}
+}
+
+type arrCall struct {
+	Path, APIKey string
+	Body         map[string]any
+}
+
+// fakeArr imitates POST /api/v3/command, answering with status after
+// delay.
+func fakeArr(t *testing.T, status int, delay time.Duration) (*httptest.Server, chan arrCall) {
+	t.Helper()
+	calls := make(chan arrCall, 10)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		c := arrCall{Path: r.URL.Path, APIKey: r.Header.Get("X-Api-Key")}
+		_ = json.Unmarshal(data, &c.Body)
+		calls <- c
+		select {
+		case <-time.After(delay):
+		case <-r.Context().Done():
+			return
+		}
+		w.WriteHeader(status)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, calls
+}
+
+func noCall(t *testing.T, calls chan arrCall) {
+	t.Helper()
+	select {
+	case c := <-calls:
+		t.Errorf("unexpected *arr call %+v", c)
+	case <-time.After(30 * time.Millisecond):
+	}
+}
+
+// resultRunner ends every job with res.
+type resultRunner struct{ res translation.Result }
+
+func (r resultRunner) Run(context.Context, string, func(int, int)) translation.Result { return r.res }
+
+func getJob(t *testing.T, h http.Handler, id string, ok func(jobBody) bool) jobBody {
+	t.Helper()
+	a := api{handler: h}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		_, b := a.do(t, http.MethodGet, "/api/translations/"+id, "")
+		if ok(b) {
+			return b
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for job %s: %+v", id, b)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func rescanDone(b jobBody) bool { return b.Rescan != nil && b.Rescan.Status != "pending" }
+
+// CA16: a done webhook job asks its instance to rescan, once.
+func TestWebhookRescan(t *testing.T) {
+	tests := []struct {
+		name, instance, pass, fixture, key string
+		want                               map[string]any
+		seriesID, movieID                  int
+	}{
+		{"sonarr", "tv", "tv-token", "sonarr-download.json", "tv-key", map[string]any{"name": "RescanSeries", "seriesId": float64(42)}, 42, 0},
+		{"radarr", "movies", "movies-token", "radarr-download.json", "movies-key", map[string]any{"name": "RescanMovie", "movieId": float64(7)}, 0, 7},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv, calls := fakeArr(t, http.StatusCreated, 0)
+			rs := arr.Rescanners{
+				"tv":     arr.New(arr.Sonarr, srv.URL, "tv-key", time.Second),
+				"movies": arr.New(arr.Radarr, srv.URL, "movies-key", time.Second),
+			}
+			a := newWebhookAPI(t, stubRunner{}, rs)
+			rec := a.send(t, hook{instance: tt.instance, pass: tt.pass, body: fixture(t, tt.fixture)})
+			if rec.Code != http.StatusAccepted {
+				t.Fatalf("%d %s", rec.Code, rec.Body)
+			}
+			b := getJob(t, a.handler, decodeJob(t, rec).ID, rescanDone)
+			if b.Status != "done" || b.Rescan.Status != "ok" || b.Rescan.Reason != "" {
+				t.Errorf("job = %+v, rescan = %+v", b, b.Rescan)
+			}
+			tr := b.Trigger
+			if tr == nil || tr.Instance != tt.instance || tr.Event != "Download" ||
+				(tt.seriesID != 0) != (tr.SeriesID != nil) || (tt.movieID != 0) != (tr.MovieID != nil) ||
+				(tr.SeriesID != nil && *tr.SeriesID != tt.seriesID) || (tr.MovieID != nil && *tr.MovieID != tt.movieID) {
+				t.Errorf("trigger = %+v", tr)
+			}
+			c := <-calls
+			if c.Path != "/api/v3/command" || c.APIKey != tt.key || len(c.Body) != 2 ||
+				c.Body["name"] != tt.want["name"] || c.Body["seriesId"] != tt.want["seriesId"] || c.Body["movieId"] != tt.want["movieId"] {
+				t.Errorf("call = %+v, want %v with key %s", c, tt.want, tt.key)
+			}
+			noCall(t, calls)
+		})
+	}
+}
+
+// CA17 and CA19: skipped, failed and manual jobs never call the *arr.
+func TestWebhookNoRescan(t *testing.T) {
+	for _, res := range []translation.Result{
+		{Status: translation.StatusSkipped, Reason: translation.ReasonAlreadyHasPortuguese},
+		{Status: translation.StatusFailed, Reason: translation.ReasonNoSource},
+	} {
+		t.Run(string(res.Status), func(t *testing.T) {
+			srv, calls := fakeArr(t, http.StatusCreated, 0)
+			a := newWebhookAPI(t, resultRunner{res}, arr.Rescanners{"tv": arr.New(arr.Sonarr, srv.URL, "k", time.Second)})
+			rec := a.send(t, tvHook(fixture(t, "sonarr-download.json")))
+			b := getJob(t, a.handler, decodeJob(t, rec).ID, func(b jobBody) bool { return b.FinishedAt != nil })
+			if b.Status != string(res.Status) || b.Rescan != nil || b.Trigger == nil {
+				t.Errorf("job = %+v", b)
+			}
+			noCall(t, calls)
+		})
+	}
+
+	t.Run("manual job", func(t *testing.T) {
+		srv, calls := fakeArr(t, http.StatusCreated, 0)
+		a := newWebhookAPI(t, stubRunner{}, arr.Rescanners{"tv": arr.New(arr.Sonarr, srv.URL, "k", time.Second)})
+		code, job := api{handler: a.handler}.do(t, http.MethodPost, "/api/translations", pathBody(filepath.Join(a.media, "tv/Show/Season 01/Show - S01E01.mkv")))
+		if code != http.StatusAccepted {
+			t.Fatalf("POST = %d", code)
+		}
+		getJob(t, a.handler, job.ID, func(b jobBody) bool { return b.FinishedAt != nil })
+		rec := httptest.NewRecorder()
+		a.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/translations/"+job.ID, nil))
+		if body := rec.Body.String(); strings.Contains(body, `"trigger"`) || strings.Contains(body, `"rescan"`) {
+			t.Errorf("manual job shows webhook fields: %s", body)
+		}
+		noCall(t, calls)
+	})
+}
+
+// CA18: a failing or slow *arr leaves the job done with rescan failed.
+func TestWebhookRescanFailure(t *testing.T) {
+	tests := []struct {
+		name    string
+		status  int
+		delay   time.Duration
+		timeout time.Duration
+		reason  string
+	}{
+		{"500", http.StatusInternalServerError, 0, time.Second, "http_status: 500"},
+		{"timeout", http.StatusCreated, time.Second, 50 * time.Millisecond, "request_failed: "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv, _ := fakeArr(t, tt.status, tt.delay)
+			a := newWebhookAPI(t, stubRunner{}, arr.Rescanners{"tv": arr.New(arr.Sonarr, srv.URL, "k", tt.timeout)})
+			rec := a.send(t, tvHook(fixture(t, "sonarr-download.json")))
+			b := getJob(t, a.handler, decodeJob(t, rec).ID, rescanDone)
+			if b.Status != "done" || b.Rescan.Status != "failed" || !strings.HasPrefix(b.Rescan.Reason, tt.reason) {
+				t.Errorf("job = %+v, rescan = %+v", b, b.Rescan)
+			}
+		})
+	}
+
+	t.Run("missing id", func(t *testing.T) {
+		srv, calls := fakeArr(t, http.StatusCreated, 0)
+		a := newWebhookAPI(t, stubRunner{}, arr.Rescanners{"tv": arr.New(arr.Sonarr, srv.URL, "k", time.Second)})
+		body := `{"eventType":"Download","episodeFile":{"path":"` + sonarrEpisode + `"}}`
+		rec := a.send(t, tvHook([]byte(body)))
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		b := getJob(t, a.handler, decodeJob(t, rec).ID, rescanDone)
+		if b.Status != "done" || b.Rescan.Status != "failed" || b.Rescan.Reason != translation.ReasonMissingID {
+			t.Errorf("job = %+v, rescan = %+v", b, b.Rescan)
+		}
+		noCall(t, calls)
+	})
+}
+
+// CA20 (R13): a webhook adopts a running manual job, which then rescans.
+func TestWebhookAdoptsManualJob(t *testing.T) {
+	srv, calls := fakeArr(t, http.StatusCreated, 0)
+	release := make(chan struct{})
+	a := newWebhookAPI(t, stubRunner{release: release}, arr.Rescanners{"tv": arr.New(arr.Sonarr, srv.URL, "tv-key", time.Second)})
+	_, manual := api{handler: a.handler}.do(t, http.MethodPost, "/api/translations", pathBody(filepath.Join(a.media, "tv/Show/Season 01/Show - S01E01.mkv")))
+	getJob(t, a.handler, manual.ID, func(b jobBody) bool { return b.Status == "running" })
+
+	rec := a.send(t, tvHook(fixture(t, "sonarr-download.json")))
+	if b := decodeJob(t, rec); rec.Code != http.StatusOK || b.ID != manual.ID || b.Trigger == nil || b.Trigger.Instance != "tv" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	close(release)
+	if b := getJob(t, a.handler, manual.ID, rescanDone); b.Rescan.Status != "ok" {
+		t.Errorf("rescan = %+v", b.Rescan)
+	}
+	if c := <-calls; c.Body["seriesId"] != float64(42) {
+		t.Errorf("call = %+v", c)
 	}
 }

@@ -38,7 +38,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `webhooks_test.go::TestWebhookAuth` (CA4), `TestWebhookInput` (CA5, corpo vazio), `TestWebhookEvents` (CA6–CA10), `TestWebhookPaths` (CA11–CA13), `TestWebhookDedup` (CA14), `TestWebhookUnconfigured` (CA15); `translations_test.go` continua passando sem mudança (invariante e CA19 na resposta)
   - Verificar: `just test internal/httpapi`
 
-- [ ] **T7** — Ligação no `main` e testes ponta a ponta com *arr falsa
+- [x] **T7** — Ligação no `main` e testes ponta a ponta com *arr falsa
   - Requisitos: R1 (subida), R9, R10, R11, R12, R13
   - Arquivos: `cmd/legarr/{main.go,main_test.go}`, `internal/httpapi/webhooks_test.go`
   - Teste: `main_test.go::TestInvalidInstanceStops` (CA2), `TestWebhookWired` (webhook → job → rescan na *arr falsa); `webhooks_test.go::TestWebhookRescan` (CA16–CA20 pela API), `TestWebhookSecretsNeverLeak` (CA21: log capturado e todas as respostas sem `api_key`/`webhook_token`)
@@ -54,3 +54,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 <!-- T#: o que mudou em relação ao plano e por quê -->
 - T4/T5: a porta é `Rescanner.Rescan(ctx, instance string, itemID int)`, e não `Rescan(ctx, Trigger)`, para `internal/arr` não depender do núcleo. Os testes do rescan ficaram em `rescan_test.go`, e não em `service_test.go`. `NewService` ganhou o parâmetro `rescan` (nil = sem rescan).
 - T1: o ajuste do R5/CA10 (*import complete*) foi feito na própria etapa de `/plan`, com aprovação do usuário, e sai no mesmo commit do plano.
+- T7: os testes ponta a ponta pela API ficaram em `webhooks_test.go` (`TestWebhookRescan`, `TestWebhookNoRescan`, `TestWebhookRescanFailure`, `TestWebhookAdoptsManualJob`). O CA21 foi para `cmd/legarr/main_test.go::TestWebhookWiredSecretsNeverLeak`, que também cobre os logs da subida e substitui o `TestWebhookWired`.

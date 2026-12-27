@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/felipecaninnovaes/legarr/internal/arr"
 	"github.com/felipecaninnovaes/legarr/internal/config"
 	"github.com/felipecaninnovaes/legarr/internal/ffmpeg"
 	"github.com/felipecaninnovaes/legarr/internal/httpapi"
@@ -102,9 +103,10 @@ func newApp(configDir string, static fs.FS, log *slog.Logger) (*app, error) {
 	if created {
 		log.Info("created default configuration", "path", path)
 	}
+	instances, rescanners := arrInstances(cfg.Instances)
 	if missing := cfg.Missing(); len(missing) > 0 {
 		log.Warn("legarr is not configured; translations are disabled", "missing", missing, "path", path)
-		return &app{handler: httpapi.NewHandler(httpapi.Options{Static: static, Missing: missing})}, nil
+		return &app{handler: httpapi.NewHandler(httpapi.Options{Static: static, Missing: missing, Instances: instances})}, nil
 	}
 
 	tr := cfg.Translator
@@ -114,12 +116,34 @@ func newApp(configDir string, static fs.FS, log *slog.Logger) (*app, error) {
 		Languages:  cfg.SourceLanguages,
 		Batch:      translation.BatchOptions{Size: tr.BatchSize, RetryDelay: retryDelay},
 	}
-	svc := translation.NewService(runner, nil, cfg.MediaRoots, log)
+	svc := translation.NewService(runner, rescanners, cfg.MediaRoots, log)
+	names := make([]string, len(instances))
+	for i, in := range instances {
+		names[i] = in.Name
+	}
 	log.Info("translations enabled",
 		"media_roots", cfg.MediaRoots, "source_languages", cfg.SourceLanguages,
-		"base_url", tr.BaseURL, "model", tr.Model, "batch_size", tr.BatchSize)
+		"base_url", tr.BaseURL, "model", tr.Model, "batch_size", tr.BatchSize, "instances", names)
 	return &app{
-		handler: httpapi.NewHandler(httpapi.Options{Static: static, Translations: svc}),
+		handler: httpapi.NewHandler(httpapi.Options{Static: static, Translations: svc, Instances: instances}),
 		service: svc,
 	}, nil
+}
+
+// arrInstances splits each configured instance into what the webhook route
+// checks and the client that asks it to rescan.
+func arrInstances(cfg []config.Instance) ([]httpapi.Instance, arr.Rescanners) {
+	instances := make([]httpapi.Instance, 0, len(cfg))
+	rescanners := arr.Rescanners{}
+	for _, in := range cfg {
+		mappings := make([]arr.PathMapping, len(in.PathMappings))
+		for i, m := range in.PathMappings {
+			mappings[i] = arr.PathMapping{From: m.From, To: m.To}
+		}
+		instances = append(instances, httpapi.Instance{
+			Name: in.Name, Type: in.Type, Token: in.WebhookToken.Reveal(), PathMappings: mappings,
+		})
+		rescanners[in.Name] = arr.New(in.Type, in.URL, in.APIKey.Reveal(), arr.RescanTimeout)
+	}
+	return instances, rescanners
 }

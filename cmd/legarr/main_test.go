@@ -147,3 +147,103 @@ func swap[T any](p *T, v T) (restore func()) {
 	*p = v
 	return func() { *p = old }
 }
+
+// CA2: an invalid instance stops startup with file and line.
+func TestInvalidInstanceStops(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, config.FileName)
+	content := "instances:\n  - name: music\n    type: lidarr\n    url: http://lidarr:8686\n    api_key: k\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := newApp(dir, static, slog.New(slog.DiscardHandler))
+	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "[3:") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// CA16 and CA21 through the wired app: a Sonarr webhook is translated, the
+// rescan reaches the *arr with its API key, and neither the key the *arr
+// echoes back nor the webhook token shows up in logs or responses.
+func TestWebhookWiredSecretsNeverLeak(t *testing.T) {
+	const apiKey, token = "arr-key-segredo", "hook-token-segredo"
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"{\"1\": \"Olá\"}"}}]}`)
+	}))
+	defer provider.Close()
+	calls := make(chan string, 10)
+	sonarr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		calls <- r.Header.Get("X-Api-Key") + " " + string(body)
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"message": "invalid key `+apiKey+`"}`)
+	}))
+	defer sonarr.Close()
+
+	media, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		"a.mkv":    "v",
+		"a.en.srt": "1\n00:00:01,000 --> 00:00:02,000\nHello\n",
+	} {
+		if err := os.WriteFile(filepath.Join(media, name), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := t.TempDir()
+	cfg := "media_roots: [" + media + "]\ntranslator:\n  base_url: " + provider.URL + "/v1\n  model: m\n" +
+		"instances:\n  - name: tv\n    type: sonarr\n    url: " + sonarr.URL + "\n    api_key: " + apiKey +
+		"\n    webhook_token: " + token + "\n    path_mappings:\n      - {from: /data/tv, to: " + media + "}\n"
+	if err := os.WriteFile(filepath.Join(dir, config.FileName), []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	defer swap(&newProber, func() translation.Prober { return noTracks{} })()
+	var logs bytes.Buffer
+	a, err := newApp(dir, static, slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { a.service.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+
+	var responses []string
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/webhooks/tv", strings.NewReader(`{"eventType":"Download","series":{"id":42},"episodeFile":{"path":"/data/tv/a.mkv"}}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.SetBasicAuth("sonarr", token)
+	a.handler.ServeHTTP(rec, req)
+	responses = append(responses, rec.Body.String())
+	var job struct {
+		ID, Status string
+		Rescan     *struct{ Status, Reason string }
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &job); err != nil || rec.Code != http.StatusAccepted {
+		t.Fatalf("webhook = %d %s", rec.Code, rec.Body)
+	}
+	for deadline := time.Now().Add(5 * time.Second); (job.Rescan == nil || job.Rescan.Status == "pending") && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+		_, body := serve(t, a.handler, http.MethodGet, "/api/translations/"+job.ID, "")
+		responses = append(responses, body)
+		_ = json.Unmarshal([]byte(body), &job)
+	}
+	if job.Status != "done" || job.Rescan == nil || job.Rescan.Status != "failed" || !strings.Contains(job.Rescan.Reason, "401") {
+		t.Fatalf("job = %+v, rescan = %+v", job, job.Rescan)
+	}
+	if got := <-calls; got != apiKey+` {"name":"RescanSeries","seriesId":42}` {
+		t.Errorf("rescan call = %q", got)
+	}
+	if !strings.Contains(logs.String(), "rescan failed") {
+		t.Errorf("no rescan warning in logs:\n%s", logs.String())
+	}
+	for _, out := range append(responses, logs.String()) {
+		if strings.Contains(out, apiKey) || strings.Contains(out, token) {
+			t.Errorf("secret leaked: %s", out)
+		}
+	}
+}

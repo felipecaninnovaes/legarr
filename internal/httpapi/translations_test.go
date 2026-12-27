@@ -51,6 +51,16 @@ type jobBody struct {
 	FinishedAt *time.Time `json:"finished_at"`
 	Error      string     `json:"error"`
 	Missing    []string   `json:"missing"`
+	Trigger    *struct {
+		Instance string `json:"instance"`
+		Event    string `json:"event"`
+		SeriesID *int   `json:"series_id"`
+		MovieID  *int   `json:"movie_id"`
+	} `json:"trigger"`
+	Rescan *struct {
+		Status string `json:"status"`
+		Reason string `json:"reason"`
+	} `json:"rescan"`
 }
 
 // api serves a handler backed by a real Service over a temp media root that
