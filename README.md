@@ -119,7 +119,7 @@ Os testes automáticos usam uma *arr falsa. Para conferir com uma real:
 | `just test <alvo>` | um pacote Go (`internal/httpapi`), um teste (`./internal/httpapi -run TestHealth`) ou um arquivo web (`web/src/App.test.tsx`) |
 | `just fmt` | formata Go (gofmt) e web (biome) |
 
-- Branches curtas a partir de `main` (`feat/`, `fix/`, …), PR com squash merge e [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
+- Branches curtas a partir de `main` (`feat/`, `fix/`, …), PR com rebase merge (histórico linear, sem squash) e [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
 - Toda mudança de comportamento vem com teste.
 - Arquitetura: [docs/architecture.md](docs/architecture.md) · Decisões: [docs/adr/](docs/adr/) · Segurança: [SECURITY.md](SECURITY.md).
 

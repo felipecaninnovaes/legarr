@@ -1,6 +1,6 @@
 # 0002 — Fundação para desenvolvimento assistido por IA
 
-- **Status:** aceito
+- **Status:** aceito (escolha de squash substituída por [0007](0007-linear-history-rebase-merge.md))
 - **Data:** 2026-11-11
 
 ## Contexto
