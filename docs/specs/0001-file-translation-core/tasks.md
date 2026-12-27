@@ -14,7 +14,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `decode_test.go::TestDecode` (UTF-8, BOM UTF-8, UTF-16 BOM, Windows-1252); `srt_test.go::TestSRTRoundTrip` (CA13: contagem e tempos), `TestSRTParseError` (linha no erro), `TestSRTEmpty`
   - Verificar: `just test internal/subtitle`
 
-- [ ] **T3** — `internal/subtitle`: ASS/SSA e segmentação de tags
+- [x] **T3** — `internal/subtitle`: ASS/SSA e segmentação de tags
   - Requisitos: R6, R8
   - Arquivos: `internal/subtitle/{ass.go,tags.go,ass_test.go,tags_test.go,testdata/*.ass}`
   - Teste: `tags_test.go::TestSegments` (CA12: `{\an8}{\i1}Hello{\i0} there\Nfriend` → texto `Hello<1> there\nfriend`, render restaura as tags; marcadores faltantes reanexados; tags SRT `<i>`); `ass_test.go::TestASSRoundTrip` (cabeçalhos byte a byte, `Comment:` e `{\p1}` intocados, CRLF, `Format:` em outra ordem)
@@ -84,3 +84,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 <!-- T#: o que mudou em relação ao plano e por quê -->
 - T1: o ADR 0004 entrou no commit do plano; aqui só o `ffmpeg`. Usei o pacote `ffmpeg-headless` (sem SDL/GTK), mais leve para o CI.
 - T2: `tags.go` (segmentação e marcadores) entrou aqui porque o SRT já precisa dele; a T3 acrescenta o lado ASS. O SRT é renumerado ao gravar, e as linhas de tempo são mantidas.
+- T3: as fixtures ASS ficaram inline nos testes em vez de `testdata/`.

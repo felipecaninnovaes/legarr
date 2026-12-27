@@ -33,3 +33,26 @@ func TestSegmentRender(t *testing.T) {
 		})
 	}
 }
+
+func TestSegmentRenderASS(t *testing.T) {
+	tests := []struct {
+		name, raw, plain, translated, want string
+	}{
+		{"line breaks", `one\Ntwo\nthree`, "one\ntwo\nthree", "um\ndois\ntrês", `um\Ndois\Ntrês`},
+		{"hard space", `a\hb`, "a b", "c d", `c\hd`},
+		{"wrapping blocks", `{\an8}{\i1}Hi{\i0}`, "Hi", "Oi", `{\an8}{\i1}Oi{\i0}`},
+		{"inner blocks", `{\b1}A{\b0} and {\i1}B`, "A<1> and <2>B", "A<1> e <2>B", `{\b1}A{\b0} e {\i1}B`},
+		{"brace comment", `Hi{TL note: pun}`, "Hi", "Oi", `Oi{TL note: pun}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			plain, tpl := segment(FormatASS, tt.raw)
+			if plain != tt.plain {
+				t.Errorf("plain = %q, want %q", plain, tt.plain)
+			}
+			if got := tpl.render(tt.translated); got != tt.want {
+				t.Errorf("render = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
