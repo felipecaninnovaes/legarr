@@ -136,7 +136,8 @@ func decode(data []byte) (Config, error) {
 		return d, nil
 	}
 	if err := yaml.UnmarshalWithOptions(data, &f, yaml.Strict()); err != nil {
-		return Config{}, errors.New(yaml.FormatError(err, false, true))
+		// No source excerpt: the file may hold the API key (R16).
+		return Config{}, errors.New(yaml.FormatError(err, false, false))
 	}
 	timeout, err := time.ParseDuration(f.Translator.Timeout)
 	if err != nil {

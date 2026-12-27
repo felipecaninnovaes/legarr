@@ -141,6 +141,20 @@ func TestInvalidFile(t *testing.T) {
 	}
 }
 
+// R16: errors must not quote the file, since it holds the API key.
+func TestInvalidFileDoesNotLeakKey(t *testing.T) {
+	for _, content := range []string{
+		"translator:\n  api_key: sk-segredo\n  batch_size: \"abc\"\n",
+		"translator:\n  api_key: sk-segredo\n  model: [x\n",
+		"translator:\n  api_key: sk-segredo\n  timeout: soon\n",
+	} {
+		_, _, err := Load(writeConfig(t, content))
+		if err == nil || strings.Contains(err.Error(), "sk-segredo") {
+			t.Errorf("err = %v, want an error without the key", err)
+		}
+	}
+}
+
 func TestInvalidValues(t *testing.T) {
 	tests := []struct {
 		name, content string
