@@ -1,13 +1,13 @@
-# TODO(bootstrap): nome do projeto
+# legarr
 
-TODO(bootstrap): 1–2 frases — o que é, para quem, e o que **não** é.
+Serviço self-hosted que se integra ao Sonarr e ao Radarr. Quando um vídeo não tem legenda pt-BR, ele **traduz uma legenda já existente** (embutida ou externa) com um provedor plugável (LLM primeiro). A UI web segue o visual das *arr. **Não** procura legendas em provedores (isso é do Bazarr) nem gerencia a mídia.
 
-<!-- TODO(bootstrap): remova este aviso. Repositório recém-criado a partir do modelo? Rode `/bootstrap` antes de qualquer outra coisa. -->
+Stack: Go (raiz: `cmd/`, `internal/`) + React/TS/Vite (`web/`, embutido no binário via `go:embed`). Ver [ADR 0003](docs/adr/0003-go-react-single-binary-stack.md).
 
 ## Comandos (contrato — sempre via `just`)
 - Ambiente: `devbox shell` (ou automático via direnv). Ferramentas e versões em `devbox.json`.
 - Verificação completa: `just check` (fmt-check + lint + test). O hook `Stop` exige que passe.
-- Um teste: `just test <caminho-ou-filtro>`
+- Um teste: `just test internal/httpapi` · `just test ./internal/httpapi -run TestHealth` · `just test web/src/App.test.tsx`
 - Formatar: `just fmt` · Lint: `just lint` · Build: `just build` · Segredos: `just scan-secrets`
 
 ## Fluxo de trabalho
