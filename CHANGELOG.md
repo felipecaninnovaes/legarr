@@ -6,5 +6,7 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 
 ### Added
 - Esqueleto do serviço: servidor HTTP com `GET /api/health` e UI web (React) embutida no binário.
+- Tradução de legendas por arquivo: `POST /api/translations` com o caminho de um vídeo detecta se já há legenda pt-BR, escolhe a melhor legenda de origem (externa ou embutida, SRT ou ASS), traduz em lotes com um LLM compatível com OpenAI (Ollama, OpenRouter…) preservando tempos e estilos, e grava `<vídeo>.pt-BR.srt|ass` ao lado do vídeo. O andamento fica em `GET /api/translations/{id}`.
+- Configuração em `$LEGARR_CONFIG_DIR/config.yaml`, criado com valores padrão na primeira subida, com sobreposição por variáveis `LEGARR_*`.
 
 <!-- Seções possíveis: Added, Changed, Deprecated, Removed, Fixed, Security -->

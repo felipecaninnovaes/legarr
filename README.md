@@ -4,7 +4,7 @@ Legendas **pt-BR** para a sua biblioteca do **Sonarr** e do **Radarr**, mesmo qu
 
 Muitos lançamentos, principalmente de anime, não têm legenda em português, e ferramentas como o [Bazarr](https://github.com/morpheus65535/bazarr) não encontram nada para baixar. O legarr verifica se o vídeo já tem legenda pt-BR. Se não tiver, ele **traduz uma legenda que o arquivo já tem** (por exemplo, a faixa em inglês embutida no MKV) com um provedor de tradução plugável, que pode ser um LLM local via Ollama ou qualquer API compatível com OpenAI. A interface web segue o visual das *arr.
 
-> **Status:** em desenvolvimento inicial. Por enquanto existe só o esqueleto (servidor HTTP, `/api/health` e a UI vazia).
+> **Status:** em desenvolvimento inicial. Já existe o núcleo de tradução por arquivo, disparado pela API HTTP. A integração com Sonarr/Radarr e a UI ainda não existem.
 
 ## Rodando localmente
 
@@ -24,7 +24,37 @@ go run ./cmd/legarr     # API na porta 6868
 pnpm -C web dev         # UI no Vite, com proxy de /api para a 6868
 ```
 
-Configuração por variáveis de ambiente: veja [.env.example](.env.example).
+Requer `ffmpeg`/`ffprobe` no `PATH` (o `devbox shell` já inclui).
+
+## Configuração
+
+Na primeira subida, o legarr cria `$LEGARR_CONFIG_DIR/config.yaml` (padrão `/config`) com os valores padrão comentados e permissão `0600`. Enquanto faltarem `translator.base_url`, `translator.model` ou `media_roots`, ele sobe em modo "não configurado", e `POST /api/translations` responde `503` com a lista do que falta. Edite o arquivo e reinicie. Toda chave tem uma variável de ambiente equivalente, que tem precedência sobre o arquivo: veja [.env.example](.env.example) e o [ADR 0004](docs/adr/0004-config-file-yaml.md).
+
+## Traduzindo um vídeo
+
+```bash
+curl -s -X POST localhost:6868/api/translations \
+  -H 'Content-Type: application/json' \
+  -d '{"path": "/tv/Show/Season 01/Show S01E01.mkv"}'
+# → 202 {"id": "3f9c…", "status": "queued", ...}
+
+curl -s localhost:6868/api/translations/3f9c…
+# → {"status": "done", "output": "/tv/Show/Season 01/Show S01E01.pt-BR.srt", "source": {"language": "eng", "kind": "embedded", "track": 2}, ...}
+```
+
+O caminho precisa estar dentro de `media_roots`. Os jobs terminam como `done`, `skipped` (por exemplo, `already_has_portuguese`, `no_source` ou `output_exists`) ou `failed`, e o campo `reason` traz o motivo. O legarr nunca altera o vídeo nem legendas existentes: ele só cria `<vídeo>.pt-BR.srt|ass`. A fila fica em memória e se perde ao reiniciar.
+
+### Teste manual com Ollama
+
+Os testes automáticos nunca chamam um LLM real. Para testar de ponta a ponta:
+
+```bash
+ollama pull qwen3:8b            # ou outro modelo
+export LEGARR_CONFIG_DIR=$PWD/.legarr LEGARR_MEDIA_ROOTS=$HOME/Videos
+export LEGARR_TRANSLATOR_BASE_URL=http://localhost:11434/v1 LEGARR_TRANSLATOR_MODEL=qwen3:8b
+go run ./cmd/legarr
+# em outro terminal: o POST acima com um vídeo em ~/Videos que tenha legenda em inglês
+```
 
 ## Contribuindo
 

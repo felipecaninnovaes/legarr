@@ -74,7 +74,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `translations_test.go::TestCreateAndGet` (CA19), `TestGetNotFound` (CA20), `TestInvalidPath` (CA21 via HTTP), `TestInvalidBody` (CA22, corpo > 4 KiB), `TestDuplicateReturns200` (CA23), `TestUnconfigured503` (CA25: lista de `missing`); `server_test.go` atual inalterado (invariantes)
   - Verificar: `just test internal/httpapi`
 
-- [ ] **T13** — Ligação no `main`, docs e changelog
+- [x] **T13** — Ligação no `main`, docs e changelog
   - Requisitos: R14, R15, R16 (ponta a ponta)
   - Arquivos: `cmd/legarr/{main.go,main_test.go}`, `.env.example`, `README.md`, `docs/architecture.md`, `CHANGELOG.md`
   - Teste: `main_test.go::TestUnconfiguredStartup` (CA25: diretório vazio → arquivo criado, health 200, POST 503), `TestInvalidConfigFails` (CA27: `run` retorna erro com arquivo:linha), `TestSecretNeverLeaks` (CA28: provedor `httptest` 401 ecoando `sk-segredo`; logs em buffer, `reason` e respostas sem a chave)
@@ -94,3 +94,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T10: as falas vão num objeto JSON montado à mão, em ordem de ID (o `map` do Go ordenaria "10" antes de "7"). A resposta é lida token a token para preservar IDs repetidos, que o núcleo então rejeita. `temperature` não é enviado, porque alguns modelos de raciocínio recusam esse parâmetro.
 - T11: os caminhos vão para o ffmpeg com o prefixo `file:`, para que nomes como `-x.mkv` ou `concat:...` não sejam lidos como opções ou protocolos. O teste de integração também extrai uma faixa ASS (`TestProbeAndExtract`).
 - T12: o `GET /api/translations/{id}` também responde 503 enquanto o legarr não está configurado, já que nesse estado não existem jobs. O `main.go` só foi ajustado à nova assinatura de `NewHandler`; a ligação completa fica na T13.
+- T13: a ligação ficou em `newApp(configDir, static, log)`, testável sem subir o servidor. O prober e o intervalo entre tentativas (`retryDelay`, padrão 2 s) são variáveis do pacote, trocadas no teste do CA28. No desligamento, o servidor espera o worker terminar, e o job em andamento é cancelado pelo contexto.
