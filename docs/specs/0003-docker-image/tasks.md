@@ -32,7 +32,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `docker/smoke-test.sh` (CA13: compose + override sobe, cria `config.yaml`, `media_roots=[/data]` no log)
   - Verificar: `just docker-smoke` e `just check`
 
-- [ ] **T6** — Workflow `image.yml`
+- [x] **T6** — Workflow `image.yml`
   - Requisitos: R8, R10, R11 (labels), R12, R13, R14
   - Arquivos: `.github/workflows/image.yml`
   - Teste: o job `test` no PR desta spec (CA9: duas arquiteturas, smoke, sem push); Trivy local contra uma imagem com CVE crítica conhecida → código 1 (CA12), com a saída no PR
@@ -51,3 +51,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T4: a imagem `amd64` tem 155 MiB descomprimida (`du -sxm /`), ~5 MiB acima do alvo. Quase tudo são as bibliotecas de codec do `ffmpeg` do Alpine (aom, SVT-AV1, libjxl…). O `docker image inspect` mostra 214 MiB porque o image store do containerd soma também os blobs comprimidos, então o smoke test mede com `du`.
 - T4: o `.dockerignore` virou allowlist (só `cmd/`, `internal/`, `web/`, `go.mod`, `go.sum` e o entrypoint), com as exclusões do R16 repetidas por segurança. O contexto foi conferido numa cópia com `.env`, `config/`, `bin/`, `node_modules`, `web/dist` e `.git` falsos: nenhum chegou ao build.
 - T4: o `HEALTHCHECK` ganhou `--start-interval=2s`, para o container ficar `healthy` em segundos em vez de esperar o primeiro intervalo de 30 s.
+- T6: o plano dizia que o workflow de imagem não usaria devbox, mas `.claude/rules/ci.md` exige receitas `just` via `devbox run`. Por decisão do usuário, o smoke test virou a receita `just docker-smoke-test IMAGE VERSION`, chamada pelo CI com `devbox run`; build, scan e push continuam nas actions.
+- T6: o plano previa `actions/attest-build-provenance`. Usei `actions/attest`, porque a v4 da primeira virou só um wrapper e o próprio projeto recomenda a segunda para código novo. Sem `predicate`, ela gera a mesma proveniência de build.
+- T6: `cancel-in-progress` só em PR, diferente do `ci.yml`, para um push novo em `main` não cancelar uma publicação no meio (imagem enviada sem atestação). O job `publish` também exige `github.repository == 'felipecaninnovaes/legarr'`, para o push na `main` de um fork não tentar publicar.
+- T6: o Dependabot ganhou o ecossistema `docker`, para atualizar as imagens base (`node`, `golang`, `alpine`). Sem isso, uma CVE corrigida no Alpine travaria o scan até alguém subir a versão à mão.

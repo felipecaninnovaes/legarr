@@ -82,8 +82,12 @@ docker-build:
     docker build --build-arg VERSION=dev -t legarr:dev .
 
 # Constrói a imagem e roda o smoke test (opcional: o check não depende de Docker)
-docker-smoke: docker-build
-    docker/smoke-test.sh legarr:dev dev
+docker-smoke: docker-build (docker-smoke-test "legarr:dev" "dev")
+
+# Smoke test de uma imagem já construída: just docker-smoke-test legarr:dev dev
+[positional-arguments]
+docker-smoke-test image version="":
+    docker/smoke-test.sh "$1" "$2"
 
 # go:embed exige que web/dist exista; cria um placeholder antes do primeiro build
 [private]

@@ -48,7 +48,7 @@ O código Go muda pouco: o subcomando `healthcheck`, a versão no log e um log d
 
 Padrões seguidos: vars de pacote trocadas em teste (`main.go:25-29`), testes de `cmd/legarr` com `httptest` (`main_test.go`), workflow com `permissions` explícito e concorrência (`ci.yml`), docs e `.env.example` comentados por variável.
 
-Pontos a **não** copiar: o `ci.yml` usa `devbox` para tudo. O workflow de imagem não usa, porque o Docker já isola o toolchain e o devbox só deixaria o job mais lento.
+O smoke test roda no CI como `devbox run -- just docker-smoke-test IMAGE VERSION`, como pede `.claude/rules/ci.md`. Build, scan e push são actions da Docker e do Trivy, que não rodam comandos da stack.
 
 ## Respostas às questões em aberto da spec
 - **Scanner: Trivy.** Lê os pacotes `apk` e os módulos do binário Go (`gobinary`). O `ignore-unfixed` corresponde exatamente a "CVE com correção disponível", e a licença é Apache-2.0. O Grype faria o mesmo, mas a action do Trivy é a mais usada com o `build-push-action` e devolve SARIF se um dia quisermos subir para o code scanning. A action fica fixada por SHA (ver acima).
@@ -66,7 +66,6 @@ Pontos a **não** copiar: o `ci.yml` usa `devbox` para tudo. O workflow de image
 | Smoke test em Go (build tag `docker`) | Teria que pular sem Docker; o script em shell é mais curto e não toca no `just check`. |
 | Um job só, com `packages: write` | Viola o R14: PR de fork rodaria com permissão de escrita declarada. |
 | Escanear o resultado multi-arch publicado | Aí a imagem já estaria publicada; a spec pede o scan antes. |
-| Rodar o workflow de imagem pelo `devbox` | Mais lento, sem ganho: o toolchain vem das imagens base. |
 
 ## Mudanças
 | Módulo / arquivo | Mudança | Requisitos |
