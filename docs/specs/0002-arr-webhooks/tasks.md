@@ -20,7 +20,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `webhook_test.go::TestParseWebhook` (CA6–CA10: Test, Download Sonarr/Radarr com `isUpgrade`, Grab/Rename/EpisodeFileDelete/Health, `download` minúsculo, payload Radarr em instância Sonarr, sem caminho, `episodeFiles` → ignored, sem `eventType`, `series.id` ausente → ItemID 0); `paths_test.go::TestMapPath` (CA11, CA12, `to` com e sem barra, `from` igual ao arquivo)
   - Verificar: `just test internal/arr`
 
-- [ ] **T4** — `arr`: cliente de rescan
+- [x] **T4** — `arr`: cliente de rescan
   - Requisitos: R9, R10, R12
   - Arquivos: `internal/arr/{client.go,client_test.go}`
   - Teste: `client_test.go::TestRescan` (CA16: corpo e `X-Api-Key` para Sonarr e Radarr; CA18: `500` e timeout curto; CA21: `401` ecoando a chave → erro sem a chave; `Rescanners` com instância desconhecida → erro)
