@@ -23,7 +23,7 @@ Estilo hexagonal: o núcleo não importa adapters; adapters implementam portas d
 | `internal/config` | `config.yaml` + variáveis `LEGARR_*` ([ADR 0004](adr/0004-config-file-yaml.md)); `instances` só no arquivo ([ADR 0005](adr/0005-arr-instances-in-config-file.md)) | `goccy/go-yaml` |
 | `internal/ffmpeg` | Adapter da porta `Prober`: lista faixas (`ffprobe`) e extrai SRT/ASS (`ffmpeg`) | binários no `PATH` |
 | `internal/openai` | Adapter da porta `Translator`: API *chat completions* compatível com OpenAI | provedor HTTP |
-| `cmd/legarr` | Carrega a configuração, liga adapters e núcleo, inicia o worker | todos |
+| `cmd/legarr` | Carrega a configuração, liga adapters e núcleo, inicia o worker; `legarr healthcheck` consulta `GET /api/health` em `LEGARR_ADDR` (usado pelo `HEALTHCHECK` da imagem) | todos |
 | `web/` | UI React; o build vai para `web/dist`, embutido via `go:embed` | API |
 | porta `MediaLibrary` *(prevista)* | Listar séries e filmes (varredura da biblioteca) | adapters Sonarr e Radarr |
 | porta `Store` *(prevista)* | Jobs, histórico e configuração | adapter SQLite |
@@ -50,6 +50,11 @@ O progresso (`translated_cues`/`total_cues`) e o resultado ficam em `GET /api/tr
 | ffprobe/ffmpeg | Inspecionar e extrair faixas | processo local | — |
 
 Servidor HTTP: `LEGARR_ADDR` (padrão `:6868`). Configuração: `LEGARR_CONFIG_DIR` (padrão `/config`).
+
+## Distribuição
+A imagem `ghcr.io/felipecaninnovaes/legarr` ([ADR 0006](adr/0006-docker-image-distribution.md)) é construída pelo `Dockerfile` em três estágios: o frontend e o binário Go, compilado por cross-compile, nascem na plataforma do build, e a imagem final é Alpine com `ffmpeg`, `tzdata` e `su-exec`. O container sobe como root só para o `docker/entrypoint.sh`, que valida `PUID`/`PGID`, entrega `$LEGARR_CONFIG_DIR` a esse usuário e faz `exec su-exec` para o legarr, que vira o PID 1 sem root. A mídia nunca tem o dono alterado.
+
+O workflow `image` constrói `linux/amd64` e `linux/arm64` em todo PR, roda `docker/smoke-test.sh` (via `just docker-smoke-test`) e o Trivy. Ele publica no GHCR só a partir de `main` (`edge`, `sha-*`) e de tags `vX.Y.Z` (`X.Y.Z`, `X.Y`, `latest`), com SBOM, proveniência e atestação do GitHub. O `just check` não depende de Docker.
 
 ## Decisões
 Ver [adr/](adr/), em especial [0003](adr/0003-go-react-single-binary-stack.md).

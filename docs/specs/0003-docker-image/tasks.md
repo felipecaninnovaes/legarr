@@ -38,7 +38,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: o job `test` no PR desta spec (CA9: duas arquiteturas, smoke, sem push); Trivy local contra uma imagem com CVE crítica conhecida → código 1 (CA12), com a saída no PR
   - Verificar: CI verde no PR; `just check`
 
-- [ ] **T7** — CHANGELOG e arquitetura
+- [x] **T7** — CHANGELOG e arquitetura
   - Requisitos: — (definição de pronto)
   - Arquivos: `CHANGELOG.md`, `docs/architecture.md`
   - Teste: nenhum novo (docs)
