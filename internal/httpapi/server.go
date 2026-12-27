@@ -18,6 +18,8 @@ type Options struct {
 	// Missing lists settings that must be filled before translations run.
 	// When non-empty, /api/translations answers 503.
 	Missing []string
+	// Instances may call POST /api/webhooks/{name}.
+	Instances []Instance
 }
 
 // NewHandler returns the root handler: JSON API under /api/ and the SPA for
@@ -29,6 +31,7 @@ func NewHandler(o Options) http.Handler {
 	t := translationsHandler{svc: o.Translations, missing: o.Missing}
 	mux.HandleFunc("POST /api/translations", t.create)
 	mux.HandleFunc("GET /api/translations/{id}", t.get)
+	mux.HandleFunc("POST /api/webhooks/{name}", newWebhooksHandler(t, o.Instances).receive)
 	mux.HandleFunc("/api/", http.NotFound)
 	mux.Handle("/", spaHandler(o.Static))
 	return mux

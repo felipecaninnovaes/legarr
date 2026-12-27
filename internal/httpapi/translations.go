@@ -19,6 +19,7 @@ const maxRequestBody = 4 << 10
 // Translations is the job service behind /api/translations.
 type Translations interface {
 	Submit(path string) (job translation.Job, created bool, err error)
+	SubmitTriggered(path string, t translation.Trigger) (job translation.Job, created bool, err error)
 	Get(id string) (translation.Job, bool)
 }
 
@@ -45,6 +46,21 @@ type jobResponse struct {
 	TotalCues      *int               `json:"total_cues,omitempty"`
 	CreatedAt      time.Time          `json:"created_at"`
 	FinishedAt     *time.Time         `json:"finished_at"`
+	Trigger        *triggerResponse   `json:"trigger,omitempty"`
+	Rescan         *rescanResponse    `json:"rescan,omitempty"`
+}
+
+// triggerResponse and rescanResponse only appear on webhook jobs (R11).
+type triggerResponse struct {
+	Instance string `json:"instance"`
+	Event    string `json:"event"`
+	SeriesID *int   `json:"series_id,omitempty"`
+	MovieID  *int   `json:"movie_id,omitempty"`
+}
+
+type rescanResponse struct {
+	Status translation.RescanStatus `json:"status"`
+	Reason string                   `json:"reason,omitempty"`
 }
 
 func newJobResponse(j translation.Job) jobResponse {
@@ -70,6 +86,17 @@ func newJobResponse(j translation.Job) jobResponse {
 	if !j.FinishedAt.IsZero() {
 		finished := j.FinishedAt
 		r.FinishedAt = &finished
+	}
+	if t := j.Trigger; t != nil {
+		r.Trigger = &triggerResponse{Instance: t.Instance, Event: t.Event}
+		if id := t.ItemID; id != 0 && t.Kind == translation.TriggerMovie {
+			r.Trigger.MovieID = &id
+		} else if id != 0 {
+			r.Trigger.SeriesID = &id
+		}
+	}
+	if rs := j.Rescan; rs != nil {
+		r.Rescan = &rescanResponse{Status: rs.Status, Reason: rs.Reason}
 	}
 	return r
 }
@@ -116,6 +143,12 @@ func (h translationsHandler) create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	job, created, err := h.svc.Submit(*req.Path)
+	writeSubmitted(w, job, created, err)
+}
+
+// writeSubmitted answers a Submit: 202 for a new job, 200 for an existing
+// one, 400 for an invalid path.
+func writeSubmitted(w http.ResponseWriter, job translation.Job, created bool, err error) {
 	switch {
 	case errors.Is(err, translation.ErrInvalidPath):
 		writeError(w, http.StatusBadRequest, err.Error())

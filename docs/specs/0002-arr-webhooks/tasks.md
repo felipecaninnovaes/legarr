@@ -32,7 +32,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `service_test.go::TestRescanAfterDone` (CA16: uma chamada com o `Trigger`; `Rescan.Status` `pending` → `ok`), `TestNoRescan` (CA17: `skipped`/`failed`; CA19: job manual sem `Trigger`/`Rescan`), `TestRescanFailureKeepsDone` (CA18: erro → `done` + `failed`, aviso no log; `ItemID` 0 → `missing_id` sem chamada), `TestTriggerAdoptsManualJob` (CA20)
   - Verificar: `just test internal/translation`
 
-- [ ] **T6** — `httpapi`: rota do webhook, autenticação e `trigger`/`rescan` no job
+- [x] **T6** — `httpapi`: rota do webhook, autenticação e `trigger`/`rescan` no job
   - Requisitos: R2, R3, R4, R5, R6, R7, R8, R11
   - Arquivos: `internal/httpapi/{webhooks.go,webhooks_test.go,server.go,translations.go}`
   - Teste: `webhooks_test.go::TestWebhookAuth` (CA4), `TestWebhookInput` (CA5, corpo vazio), `TestWebhookEvents` (CA6–CA10), `TestWebhookPaths` (CA11–CA13), `TestWebhookDedup` (CA14), `TestWebhookUnconfigured` (CA15); `translations_test.go` continua passando sem mudança (invariante e CA19 na resposta)

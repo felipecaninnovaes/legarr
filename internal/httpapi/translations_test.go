@@ -16,12 +16,16 @@ import (
 	"github.com/felipecaninnovaes/legarr/internal/translation"
 )
 
-// stubRunner finishes every job as done, after release is closed (if set).
+// stubRunner finishes every job as done, after release is closed (if set)
+// or the service stops.
 type stubRunner struct{ release chan struct{} }
 
-func (s stubRunner) Run(_ context.Context, video string, _ func(int, int)) translation.Result {
+func (s stubRunner) Run(ctx context.Context, video string, _ func(int, int)) translation.Result {
 	if s.release != nil {
-		<-s.release
+		select {
+		case <-s.release:
+		case <-ctx.Done():
+		}
 	}
 	return translation.Result{
 		Status: translation.StatusDone,
@@ -54,9 +58,15 @@ type jobBody struct {
 type api struct {
 	handler http.Handler
 	media   string
+	svc     *translation.Service
 }
 
 func newAPI(t *testing.T, r translation.JobRunner) api {
+	t.Helper()
+	return newAPIWithRescanner(t, r, nil)
+}
+
+func newAPIWithRescanner(t *testing.T, r translation.JobRunner, rs translation.Rescanner) api {
 	t.Helper()
 	media, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -67,12 +77,12 @@ func newAPI(t *testing.T, r translation.JobRunner) api {
 			t.Fatal(err)
 		}
 	}
-	svc := translation.NewService(r, nil, []string{media}, nil)
+	svc := translation.NewService(r, rs, []string{media}, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { svc.Run(ctx); close(done) }()
 	t.Cleanup(func() { cancel(); <-done })
-	return api{handler: NewHandler(Options{Static: testFS, Translations: svc}), media: media}
+	return api{handler: NewHandler(Options{Static: testFS, Translations: svc}), media: media, svc: svc}
 }
 
 func (a api) do(t *testing.T, method, target, body string) (int, jobBody) {
