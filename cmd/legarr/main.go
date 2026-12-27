@@ -30,7 +30,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           httpapi.NewHandler(web.Dist()),
+		Handler:           httpapi.NewHandler(httpapi.Options{Static: web.Dist()}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

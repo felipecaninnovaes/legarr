@@ -10,20 +10,42 @@ import (
 	"strings"
 )
 
+// Options configures the root handler.
+type Options struct {
+	Static fs.FS
+	// Translations serves /api/translations; nil while unconfigured.
+	Translations Translations
+	// Missing lists settings that must be filled before translations run.
+	// When non-empty, /api/translations answers 503.
+	Missing []string
+}
+
 // NewHandler returns the root handler: JSON API under /api/ and the SPA for
 // everything else. Unknown non-API paths fall back to index.html so the
 // client-side router can handle them.
-func NewHandler(static fs.FS) http.Handler {
+func NewHandler(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
+	t := translationsHandler{svc: o.Translations, missing: o.Missing}
+	mux.HandleFunc("POST /api/translations", t.create)
+	mux.HandleFunc("GET /api/translations/{id}", t.get)
 	mux.HandleFunc("/api/", http.NotFound)
-	mux.Handle("/", spaHandler(static))
+	mux.Handle("/", spaHandler(o.Static))
 	return mux
 }
 
 func handleHealth(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
 }
 
 func spaHandler(static fs.FS) http.Handler {

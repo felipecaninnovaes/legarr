@@ -1,0 +1,136 @@
+package httpapi
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/felipecaninnovaes/legarr/internal/translation"
+)
+
+// maxRequestBody bounds POST /api/translations bodies.
+const maxRequestBody = 4 << 10
+
+// Translations is the job service behind /api/translations.
+type Translations interface {
+	Submit(path string) (job translation.Job, created bool, err error)
+	Get(id string) (translation.Job, bool)
+}
+
+type translationsHandler struct {
+	svc     Translations
+	missing []string
+}
+
+type sourceResponse struct {
+	Language string           `json:"language"`
+	Kind     translation.Kind `json:"kind"`
+	File     string           `json:"file,omitempty"`
+	Track    *int             `json:"track,omitempty"`
+}
+
+type jobResponse struct {
+	ID             string             `json:"id"`
+	Status         translation.Status `json:"status"`
+	Path           string             `json:"path"`
+	Reason         string             `json:"reason,omitempty"`
+	Output         string             `json:"output,omitempty"`
+	Source         *sourceResponse    `json:"source,omitempty"`
+	TranslatedCues *int               `json:"translated_cues,omitempty"`
+	TotalCues      *int               `json:"total_cues,omitempty"`
+	CreatedAt      time.Time          `json:"created_at"`
+	FinishedAt     *time.Time         `json:"finished_at"`
+}
+
+func newJobResponse(j translation.Job) jobResponse {
+	r := jobResponse{
+		ID:        j.ID,
+		Status:    j.Status,
+		Path:      j.Path,
+		Reason:    j.Reason,
+		Output:    j.Output,
+		CreatedAt: j.CreatedAt,
+	}
+	if s := j.Source; s != nil {
+		r.Source = &sourceResponse{Language: s.Language, Kind: s.Kind, File: s.File}
+		if s.Kind == translation.KindEmbedded {
+			track := s.Track
+			r.Source.Track = &track
+		}
+	}
+	if j.TotalCues > 0 {
+		done, total := j.TranslatedCues, j.TotalCues
+		r.TranslatedCues, r.TotalCues = &done, &total
+	}
+	if !j.FinishedAt.IsZero() {
+		finished := j.FinishedAt
+		r.FinishedAt = &finished
+	}
+	return r
+}
+
+// available answers 503 and returns false while legarr is unconfigured.
+func (h translationsHandler) available(w http.ResponseWriter) bool {
+	if len(h.missing) == 0 && h.svc != nil {
+		return true
+	}
+	writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+		"error":   "legarr is not configured: fill in the missing settings in config.yaml and restart",
+		"missing": h.missing,
+	})
+	return false
+}
+
+// create handles POST /api/translations {"path": "/abs/video.mkv"} (R10).
+func (h translationsHandler) create(w http.ResponseWriter, r *http.Request) {
+	if !h.available(w) {
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBody))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "request body too large")
+		return
+	}
+	var req struct {
+		Path *string `json:"path"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := dec.Decode(&req); err != nil || dec.More() {
+		writeError(w, http.StatusBadRequest, `body must be a JSON object such as {"path": "/media/video.mkv"}`)
+		return
+	}
+	if req.Path == nil || *req.Path == "" {
+		writeError(w, http.StatusBadRequest, "path is required")
+		return
+	}
+
+	job, created, err := h.svc.Submit(*req.Path)
+	switch {
+	case errors.Is(err, translation.ErrInvalidPath):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case err != nil:
+		slog.Error("submit translation", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not queue the translation")
+	case created:
+		writeJSON(w, http.StatusAccepted, newJobResponse(job))
+	default:
+		writeJSON(w, http.StatusOK, newJobResponse(job))
+	}
+}
+
+// get handles GET /api/translations/{id} (R11).
+func (h translationsHandler) get(w http.ResponseWriter, r *http.Request) {
+	if !h.available(w) {
+		return
+	}
+	job, ok := h.svc.Get(r.PathValue("id"))
+	if !ok {
+		writeError(w, http.StatusNotFound, "translation not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, newJobResponse(job))
+}

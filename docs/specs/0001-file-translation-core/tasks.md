@@ -68,7 +68,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `ffmpeg_test.go::TestParseStreams` (fixture: subrip/ass/pgs, `language`, `title`, `forced`, `hearing_impaired`), `TestMissingBinary` (erro claro); `integration_test.go::TestEndToEndMKV` (CA30, `t.Skip` sem `ffmpeg`)
   - Verificar: `just test internal/ffmpeg`
 
-- [ ] **T12** — Rotas `/api/translations` no `httpapi`
+- [x] **T12** — Rotas `/api/translations` no `httpapi`
   - Requisitos: R10, R11, R12, R15 (503)
   - Arquivos: `internal/httpapi/{server.go,translations.go,translations_test.go,server_test.go}`
   - Teste: `translations_test.go::TestCreateAndGet` (CA19), `TestGetNotFound` (CA20), `TestInvalidPath` (CA21 via HTTP), `TestInvalidBody` (CA22, corpo > 4 KiB), `TestDuplicateReturns200` (CA23), `TestUnconfigured503` (CA25: lista de `missing`); `server_test.go` atual inalterado (invariantes)
@@ -93,3 +93,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T9: o goccy não informa a linha em erros de tipos próprios, então `translator.timeout` é lido como texto e a linha é localizada com `yaml.PathString`. Arquivo vazio ou só com comentários vale como "usar os padrões" (o goccy zeraria a struct). Os comentários do `config.yaml` estão em inglês, como o resto das mensagens do binário.
 - T10: as falas vão num objeto JSON montado à mão, em ordem de ID (o `map` do Go ordenaria "10" antes de "7"). A resposta é lida token a token para preservar IDs repetidos, que o núcleo então rejeita. `temperature` não é enviado, porque alguns modelos de raciocínio recusam esse parâmetro.
 - T11: os caminhos vão para o ffmpeg com o prefixo `file:`, para que nomes como `-x.mkv` ou `concat:...` não sejam lidos como opções ou protocolos. O teste de integração também extrai uma faixa ASS (`TestProbeAndExtract`).
+- T12: o `GET /api/translations/{id}` também responde 503 enquanto o legarr não está configurado, já que nesse estado não existem jobs. O `main.go` só foi ajustado à nova assinatura de `NewHandler`; a ligação completa fica na T13.

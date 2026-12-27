@@ -1,0 +1,207 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/felipecaninnovaes/legarr/internal/subtitle"
+	"github.com/felipecaninnovaes/legarr/internal/translation"
+)
+
+// stubRunner finishes every job as done, after release is closed (if set).
+type stubRunner struct{ release chan struct{} }
+
+func (s stubRunner) Run(_ context.Context, video string, _ func(int, int)) translation.Result {
+	if s.release != nil {
+		<-s.release
+	}
+	return translation.Result{
+		Status: translation.StatusDone,
+		Output: strings.TrimSuffix(video, ".mkv") + ".pt-BR.srt",
+		Source: &translation.Candidate{Language: "eng", Kind: translation.KindEmbedded, Format: subtitle.FormatSRT, Track: 2},
+	}
+}
+
+type jobBody struct {
+	ID             string `json:"id"`
+	Status         string `json:"status"`
+	Path           string `json:"path"`
+	Reason         string `json:"reason"`
+	Output         string `json:"output"`
+	TranslatedCues *int   `json:"translated_cues"`
+	Source         *struct {
+		Language string `json:"language"`
+		Kind     string `json:"kind"`
+		Track    *int   `json:"track"`
+		File     string `json:"file"`
+	} `json:"source"`
+	CreatedAt  *time.Time `json:"created_at"`
+	FinishedAt *time.Time `json:"finished_at"`
+	Error      string     `json:"error"`
+	Missing    []string   `json:"missing"`
+}
+
+// api serves a handler backed by a real Service over a temp media root that
+// holds a.mkv and notes.txt.
+type api struct {
+	handler http.Handler
+	media   string
+}
+
+func newAPI(t *testing.T, r translation.JobRunner) api {
+	t.Helper()
+	media, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"a.mkv", "notes.txt"} {
+		if err := os.WriteFile(filepath.Join(media, n), []byte("v"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := translation.NewService(r, []string{media}, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { svc.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	return api{handler: NewHandler(Options{Static: testFS, Translations: svc}), media: media}
+}
+
+func (a api) do(t *testing.T, method, target, body string) (int, jobBody) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	a.handler.ServeHTTP(rec, httptest.NewRequest(method, target, strings.NewReader(body)))
+	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
+		t.Errorf("%s %s: Content-Type = %q", method, target, ct)
+	}
+	var b jobBody
+	if err := json.Unmarshal(rec.Body.Bytes(), &b); err != nil {
+		t.Fatalf("%s %s: body %q: %v", method, target, rec.Body, err)
+	}
+	return rec.Code, b
+}
+
+func pathBody(p string) string {
+	b, _ := json.Marshal(map[string]string{"path": p})
+	return string(b)
+}
+
+// CA19: POST queues a job; GET eventually shows it done with output and source.
+func TestCreateAndGet(t *testing.T) {
+	a := newAPI(t, stubRunner{})
+	video := filepath.Join(a.media, "a.mkv")
+	code, job := a.do(t, http.MethodPost, "/api/translations", pathBody(video))
+	if code != http.StatusAccepted || job.ID == "" || job.Status != "queued" || job.Path != video {
+		t.Fatalf("POST = %d %+v", code, job)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	for job.Status != "done" && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+		code, job = a.do(t, http.MethodGet, "/api/translations/"+job.ID, "")
+		if code != http.StatusOK {
+			t.Fatalf("GET = %d %+v", code, job)
+		}
+	}
+	if job.Status != "done" || job.Output != filepath.Join(a.media, "a.pt-BR.srt") || job.Reason != "" ||
+		job.CreatedAt == nil || job.FinishedAt == nil {
+		t.Errorf("job = %+v", job)
+	}
+	if s := job.Source; s == nil || s.Language != "eng" || s.Kind != "embedded" || s.Track == nil || *s.Track != 2 || s.File != "" {
+		t.Errorf("source = %+v", job.Source)
+	}
+}
+
+// CA20
+func TestGetNotFound(t *testing.T) {
+	a := newAPI(t, stubRunner{})
+	if code, body := a.do(t, http.MethodGet, "/api/translations/inexistente", ""); code != http.StatusNotFound || body.Error == "" {
+		t.Errorf("GET = %d %+v", code, body)
+	}
+}
+
+// CA21
+func TestInvalidPath(t *testing.T) {
+	a := newAPI(t, stubRunner{})
+	outside := filepath.Join(t.TempDir(), "x.mkv")
+	if err := os.WriteFile(outside, []byte("v"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(a.media, "escape.mkv")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(a.media, "dir.mkv"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{
+		"/etc/passwd",
+		a.media + "/../etc/passwd",
+		filepath.Join(a.media, "escape.mkv"),
+		filepath.Join(a.media, "dir.mkv"),
+		filepath.Join(a.media, "missing.mkv"),
+		filepath.Join(a.media, "notes.txt"),
+	} {
+		if code, body := a.do(t, http.MethodPost, "/api/translations", pathBody(p)); code != http.StatusBadRequest || body.Error == "" || body.ID != "" {
+			t.Errorf("POST %s = %d %+v", p, code, body)
+		}
+	}
+}
+
+// CA22
+func TestInvalidBody(t *testing.T) {
+	a := newAPI(t, stubRunner{})
+	for _, body := range []string{
+		"",
+		"{",
+		"{}",
+		`{"path": ""}`,
+		`{"path": null}`,
+		`{"path": 5}`,
+		`{"path": "a.mkv"}`,
+		`{"path": "/m/a.mkv"} {"path": "/m/b.mkv"}`,
+		`{"path": "` + strings.Repeat("a", 5000) + `"}`,
+	} {
+		if code, b := a.do(t, http.MethodPost, "/api/translations", body); code != http.StatusBadRequest || b.Error == "" {
+			t.Errorf("POST %.40q = %d %+v", body, code, b)
+		}
+	}
+}
+
+// CA23: a second POST for a video in progress returns the same job.
+func TestDuplicateReturns200(t *testing.T) {
+	release := make(chan struct{})
+	a := newAPI(t, stubRunner{release: release})
+	t.Cleanup(func() { close(release) })
+	video := filepath.Join(a.media, "a.mkv")
+	code1, first := a.do(t, http.MethodPost, "/api/translations", pathBody(video))
+	code2, second := a.do(t, http.MethodPost, "/api/translations", pathBody(video))
+	if code1 != http.StatusAccepted || code2 != http.StatusOK || first.ID != second.ID {
+		t.Errorf("POSTs = %d %s, %d %s", code1, first.ID, code2, second.ID)
+	}
+}
+
+// CA25 (API side): unconfigured → 503 listing what is missing; health is fine.
+func TestUnconfigured503(t *testing.T) {
+	missing := []string{"translator.base_url", "translator.model", "media_roots"}
+	a := api{handler: NewHandler(Options{Static: testFS, Missing: missing})}
+	code, body := a.do(t, http.MethodPost, "/api/translations", `{"path": "/m/a.mkv"}`)
+	if code != http.StatusServiceUnavailable || !slices.Equal(body.Missing, missing) || body.Error == "" {
+		t.Errorf("POST = %d %+v", code, body)
+	}
+	if code, _ := a.do(t, http.MethodGet, "/api/translations/x", ""); code != http.StatusServiceUnavailable {
+		t.Errorf("GET = %d", code)
+	}
+	rec := httptest.NewRecorder()
+	a.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/health", nil))
+	if rec.Code != http.StatusOK {
+		t.Errorf("health = %d", rec.Code)
+	}
+}
