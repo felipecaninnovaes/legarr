@@ -2,7 +2,7 @@
 
 Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 
-- [ ] **T1** — ADR 0004 (YAML/config) e `ffmpeg` no devbox
+- [x] **T1** — ADR 0004 (YAML/config) e `ffmpeg` no devbox
   - Requisitos: R5, R14, R15 (pré-requisito)
   - Arquivos: `docs/adr/0004-config-file-yaml.md`, `docs/adr/README.md`, `devbox.json`, `devbox.lock`
   - Teste: nenhum novo (docs/ambiente); `ffmpeg -version` dentro do `devbox shell`
@@ -82,3 +82,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 
 ## Notas de desvio
 <!-- T#: o que mudou em relação ao plano e por quê -->
+- T1: o ADR 0004 entrou no commit do plano; aqui só o `ffmpeg`. Usei o pacote `ffmpeg-headless` (sem SDL/GTK), mais leve para o CI.
