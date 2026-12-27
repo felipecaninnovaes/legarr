@@ -8,3 +8,4 @@ Decisões difíceis de reverter, com contexto e alternativas. Crie com `/adr`. M
 | [0002](0002-ai-development-foundation.md) | Fundação para desenvolvimento assistido por IA | aceito |
 | [0003](0003-go-react-single-binary-stack.md) | Stack: Go + React em binário único, SQLite, Docker | aceito |
 | [0004](0004-config-file-yaml.md) | Configuração em `config.yaml` lida com `goccy/go-yaml` | aceito |
+| [0005](0005-arr-instances-in-config-file.md) | Instâncias do Sonarr/Radarr só no `config.yaml`, com token de webhook por instância | aceito |

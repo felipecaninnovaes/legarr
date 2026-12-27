@@ -2,7 +2,7 @@
 
 Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 
-- [ ] **T1** — ADR 0005 (instâncias só no `config.yaml`)
+- [x] **T1** — ADR 0005 (instâncias só no `config.yaml`)
   - Requisitos: R1 (pré-requisito)
   - Arquivos: `docs/adr/0005-arr-instances-in-config-file.md`, `docs/adr/README.md`
   - Teste: nenhum novo (docs)
