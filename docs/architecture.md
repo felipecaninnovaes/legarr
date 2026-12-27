@@ -16,15 +16,16 @@ Estilo hexagonal: o núcleo não importa adapters; adapters implementam portas d
 
 | Componente | Responsabilidade | Depende de |
 |---|---|---|
-| `internal/translation` (núcleo) | Decidir se falta pt-BR, escolher a legenda de origem, traduzir em lotes validados, gravar sem sobrescrever; fila em memória com 1 worker | só portas (`Prober`, `Translator`) e `internal/subtitle` |
+| `internal/translation` (núcleo) | Decidir se falta pt-BR, escolher a legenda de origem, traduzir em lotes validados, gravar sem sobrescrever; fila em memória com 1 worker; pedir rescan depois de jobs de webhook | só portas (`Prober`, `Translator`, `Rescanner`) e `internal/subtitle` |
 | `internal/subtitle` | Parse e render de SRT e ASS/SSA; separa o texto das tags (marcadores `<N>`) e preserva tempos, cabeçalhos e estilos | stdlib |
-| `internal/httpapi` | API JSON em `/api/` e SPA (fallback para `index.html`) | núcleo (interface `Translations`) |
-| `internal/config` | `config.yaml` + variáveis `LEGARR_*` ([ADR 0004](adr/0004-config-file-yaml.md)) | `goccy/go-yaml` |
+| `internal/httpapi` | API JSON em `/api/` e SPA (fallback para `index.html`); webhook das *arr com autenticação por instância | núcleo (interface `Translations`), `internal/arr` (payload e mapeamentos) |
+| `internal/arr` | Lê o webhook do Sonarr/Radarr, aplica os `path_mappings` e implementa a porta `Rescanner` (`POST /api/v3/command`) | stdlib, HTTP das *arr |
+| `internal/config` | `config.yaml` + variáveis `LEGARR_*` ([ADR 0004](adr/0004-config-file-yaml.md)); `instances` só no arquivo ([ADR 0005](adr/0005-arr-instances-in-config-file.md)) | `goccy/go-yaml` |
 | `internal/ffmpeg` | Adapter da porta `Prober`: lista faixas (`ffprobe`) e extrai SRT/ASS (`ffmpeg`) | binários no `PATH` |
 | `internal/openai` | Adapter da porta `Translator`: API *chat completions* compatível com OpenAI | provedor HTTP |
 | `cmd/legarr` | Carrega a configuração, liga adapters e núcleo, inicia o worker | todos |
 | `web/` | UI React; o build vai para `web/dist`, embutido via `go:embed` | API |
-| porta `MediaLibrary` *(prevista)* | Listar e receber eventos de séries e filmes | adapters Sonarr e Radarr |
+| porta `MediaLibrary` *(prevista)* | Listar séries e filmes (varredura da biblioteca) | adapters Sonarr e Radarr |
 | porta `Store` *(prevista)* | Jobs, histórico e configuração | adapter SQLite |
 
 ## Fluxos principais
@@ -38,13 +39,13 @@ Estilo hexagonal: o núcleo não importa adapters; adapters implementam portas d
 
 O progresso (`translated_cues`/`total_cues`) e o resultado ficam em `GET /api/translations/{id}`. Sem persistência: os jobs se perdem ao reiniciar.
 
-**Vídeo importado/atualizado (previsto):** webhook do Sonarr/Radarr → o mesmo núcleo → registra o job → pede rescan à *arr.
+**Vídeo importado/atualizado (webhook do Sonarr/Radarr):** `POST /api/webhooks/{name}` → `httpapi` confere o Basic auth (senha = `webhook_token`, comparação em tempo constante; qualquer falha é o mesmo `401`) → `503` se não configurado → `arr.ParseWebhook` (só `eventType: Download` com `episodeFile`/`movieFile` vira job; `Test` e os demais eventos respondem `200`, inclusive o *import complete* do Sonarr v4, que também usa `Download`) → `arr.MapPath` (prefixo mais longo em fronteira de diretório) → `Service.SubmitTriggered`, com a mesma validação e deduplicação do fluxo manual. Um job manual em andamento para o mesmo vídeo adota a origem do webhook. Quando o job termina `done`, o próprio worker chama a porta `Rescanner` (`RescanSeries`/`RescanMovie`, timeout de 30 s, sem nova tentativa). Falha no rescan fica em `rescan.reason` e no log, e o job continua `done`. O rescan registra a `.pt-BR` como *extra file* na *arr, e é por isso que, num upgrade, a *arr manda a legenda antiga para a lixeira e o arquivo novo é traduzido.
 
 ## Integrações externas
 | Sistema | Para quê | Como autenticamos | Variáveis de ambiente |
 |---|---|---|---|
-| Sonarr | Séries e episódios, webhooks | API key (`X-Api-Key`) | `SONARR_URL`, `SONARR_API_KEY` *(previstas)* |
-| Radarr | Filmes, webhooks | API key (`X-Api-Key`) | `RADARR_URL`, `RADARR_API_KEY` *(previstas)* |
+| Sonarr | Webhook de importação (entrada) e rescan da série (saída) | entrada: Basic auth com o `webhook_token`; saída: `X-Api-Key` | — (`instances` no `config.yaml`) |
+| Radarr | Webhook de importação (entrada) e rescan do filme (saída) | entrada: Basic auth com o `webhook_token`; saída: `X-Api-Key` | — (`instances` no `config.yaml`) |
 | Provedor de tradução | Traduzir as legendas | Bearer token (opcional para Ollama); a chave nunca aparece em logs, erros ou respostas | `LEGARR_TRANSLATOR_*` ou `translator.*` no `config.yaml` |
 | ffprobe/ffmpeg | Inspecionar e extrair faixas | processo local | — |
 

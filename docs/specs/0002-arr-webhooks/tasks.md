@@ -44,7 +44,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `main_test.go::TestInvalidInstanceStops` (CA2), `TestWebhookWired` (webhook → job → rescan na *arr falsa); `webhooks_test.go::TestWebhookRescan` (CA16–CA20 pela API), `TestWebhookSecretsNeverLeak` (CA21: log capturado e todas as respostas sem `api_key`/`webhook_token`)
   - Verificar: `just test ./cmd/legarr && just test internal/httpapi`
 
-- [ ] **T8** — Documentação
+- [x] **T8** — Documentação
   - Requisitos: — (definição de pronto)
   - Arquivos: `README.md` (configurar Connect → Webhook: URL, usuário qualquer, senha = token, *On File Import* + *On File Upgrade*; teste manual com Sonarr/Radarr reais), `CHANGELOG.md`, `docs/architecture.md` (`internal/arr`, porta `Rescanner`, fluxo do webhook, tabela de integrações sem `SONARR_*`/`RADARR_*`)
   - Teste: nenhum novo

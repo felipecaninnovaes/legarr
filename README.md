@@ -28,7 +28,7 @@ Requer `ffmpeg`/`ffprobe` no `PATH` (o `devbox shell` já inclui).
 
 ## Configuração
 
-Na primeira subida, o legarr cria `$LEGARR_CONFIG_DIR/config.yaml` (padrão `/config`) com os valores padrão comentados e permissão `0600`. Enquanto faltarem `translator.base_url`, `translator.model` ou `media_roots`, ele sobe em modo "não configurado", e `POST /api/translations` responde `503` com a lista do que falta. Edite o arquivo e reinicie. Toda chave tem uma variável de ambiente equivalente, que tem precedência sobre o arquivo: veja [.env.example](.env.example) e o [ADR 0004](docs/adr/0004-config-file-yaml.md).
+Na primeira subida, o legarr cria `$LEGARR_CONFIG_DIR/config.yaml` (padrão `/config`) com os valores padrão comentados e permissão `0600`. Enquanto faltarem `translator.base_url`, `translator.model` ou `media_roots`, ele sobe em modo "não configurado", e `POST /api/translations` responde `503` com a lista do que falta. Edite o arquivo e reinicie. Toda chave, exceto `instances`, tem uma variável de ambiente equivalente, que tem precedência sobre o arquivo: veja [.env.example](.env.example) e o [ADR 0004](docs/adr/0004-config-file-yaml.md). As instâncias do Sonarr e do Radarr só existem no arquivo ([ADR 0005](docs/adr/0005-arr-instances-in-config-file.md)).
 
 ## Traduzindo um vídeo
 
@@ -55,6 +55,40 @@ export LEGARR_TRANSLATOR_BASE_URL=http://localhost:11434/v1 LEGARR_TRANSLATOR_MO
 go run ./cmd/legarr
 # em outro terminal: o POST acima com um vídeo em ~/Videos que tenha legenda em inglês
 ```
+
+## Webhook do Sonarr e do Radarr
+
+Com o webhook configurado, cada arquivo que o Sonarr ou o Radarr importar ou atualizar entra na fila de tradução sozinho. Quando a legenda é gravada, o legarr pede um rescan à *arr, que passa a mostrar a `.pt-BR`.
+
+1. No `config.yaml`, declare a instância. Gere o token com `openssl rand -hex 32`:
+   ```yaml
+   instances:
+     - name: sonarr
+       type: sonarr                 # ou radarr
+       url: http://sonarr:8989
+       api_key: "<Settings → General → API Key>"
+       webhook_token: "<token gerado>"
+       path_mappings:               # só se a *arr vê os arquivos em outro caminho
+         - from: /data/tv           # caminho na *arr
+           to: /tv                  # o mesmo diretório no legarr (dentro de media_roots)
+   ```
+2. Na *arr, crie **Settings → Connect → + → Webhook**:
+   - **URL:** `http://legarr:6868/api/webhooks/sonarr` (o `name` da instância);
+   - **Method:** `POST`; **Username:** qualquer valor; **Password:** o `webhook_token`;
+   - **Triggers:** *On File Import* (no Radarr, *On Import*) e *On File Upgrade* (no Radarr, *On Upgrade*). Os demais eventos são aceitos e ignorados, inclusive *On Import Complete*.
+3. Reinicie o legarr e clique em **Test** na *arr. A resposta deve ser `200`.
+
+Sem `webhook_token`, toda chamada responde `401`. O token vai em Basic auth: use HTTPS (um proxy reverso) se a *arr e o legarr não estiverem na mesma rede confiável. O resultado do rescan aparece em `GET /api/translations/{id}`, em `rescan.status` (`pending`, `ok` ou `failed` com `reason`). O rescan roda depois da tradução, no mesmo worker, e espera até 30 s. Uma *arr fora do ar atrasa a fila, mas não marca o job como falho.
+
+### Teste manual com uma *arr real
+
+Os testes automáticos usam uma *arr falsa. Para conferir com uma real:
+
+1. Suba o legarr configurado (veja o teste com Ollama acima) com a instância no `config.yaml`. A `url` precisa ser alcançável a partir do legarr.
+2. Na *arr, crie o webhook como acima e clique em **Test**. Deve aparecer `200`, e nenhum job é criado.
+3. Importe um episódio ou filme com legenda em inglês (ou use **Manual Import**). O log do legarr mostra `translation queued` e depois `rescan requested`.
+4. Na *arr, abra o episódio ou filme: a legenda `pt-BR` aparece em *Files*/*Extras*.
+5. Para conferir o upgrade, rode **Search** com um perfil que aceite uma qualidade melhor. A `.pt-BR` antiga vai para a lixeira da *arr, e o arquivo novo é traduzido.
 
 ## Contribuindo
 
