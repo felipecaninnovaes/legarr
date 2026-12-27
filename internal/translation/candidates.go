@@ -122,11 +122,12 @@ func DiscoverExternal(video string) ([]Candidate, error) {
 	return cands, nil
 }
 
-// HasPortuguese reports whether any usable, non-forced text subtitle is in
-// Brazilian or unspecified Portuguese (R1).
+// HasPortuguese reports whether any usable, full text subtitle is in
+// Brazilian or unspecified Portuguese (R1). Forced and signs & songs tracks
+// only cover part of the dialogue, so they do not count.
 func HasPortuguese(cands []Candidate) bool {
 	return slices.ContainsFunc(cands, func(c Candidate) bool {
-		return isPortuguese(c.Language) && !c.Forced && !c.Image && !c.Empty
+		return isPortuguese(c.Language) && !c.Forced && !c.SignsSongs && !c.Image && !c.Empty
 	})
 }
 

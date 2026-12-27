@@ -43,6 +43,7 @@ func TestHasPortuguese(t *testing.T) {
 		{"CA4 embedded pob", []Candidate{emb("pob", "ass")}, true},
 		{"CA4 embedded pt", []Candidate{emb("pt", "subrip")}, true},
 		{"embedded por mov_text", []Candidate{emb("por", "mov_text")}, true},
+		{"embedded por signs & songs", []Candidate{emb("por", "ass", title("Signs & Songs"))}, false},
 		{"embedded por image", []Candidate{emb("por", "hdmv_pgs_subtitle")}, false},
 		{"CA18 empty external pt-BR", []Candidate{ext("pt-BR", empty)}, false},
 		{"external pt-BR forced", []Candidate{ext("pt-BR", extFlag("forced"))}, false},
