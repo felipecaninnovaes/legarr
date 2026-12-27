@@ -44,7 +44,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `runner_test.go::TestRun` em tabela com prober e tradutor falsos: CA1 (tradutor não chamado), CA4, CA5–CA10, CA12 (arquivo ASS gerado), CA13, CA15/CA16 (diretório sem `.pt-BR.*` nem `.tmp`), CA17, CA18, `empty_source`, `parse_error`, `probe_error`/`extract_error`
   - Verificar: `just test internal/translation`
 
-- [ ] **T8** — `Service`: validação de caminho, jobs em memória e fila com 1 worker
+- [x] **T8** — `Service`: validação de caminho, jobs em memória e fila com 1 worker
   - Requisitos: R11, R12, R13, R17
   - Arquivos: `internal/translation/{path.go,service.go,path_test.go,service_test.go}`
   - Teste: `path_test.go::TestResolveVideoPath` (CA21: fora da raiz, `..`, symlink para fora, diretório, inexistente, `.txt`; não UTF-8, relativo); `service_test.go::TestDedup` (CA23, inclusive por symlink), `TestFIFOSingleWorker` (CA24), `TestProgress` (CA31: `50/120` após o 1º lote), `TestGetUnknown`
@@ -89,3 +89,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T5: `Translator.Translate` devolve `[]Line` em vez de `map[int]string`, para o núcleo detectar IDs repetidos (R7). `BatchOptions.RetryDelay` (espera entre tentativas) foi incluído para não martelar o provedor em caso de 429/5xx; o padrão é definido na ligação.
 - T6: a saída é gravada com `0644`, porque o Plex/Jellyfin costumam rodar com outro usuário. O gosec foi desligado só em `_test.go` (`.golangci.yml`), já que os testes manipulam temporários criados por eles mesmos.
 - T7: novo código de motivo `read_error`, para falha ao ler uma legenda externa. O progresso é reportado também com `0/total` logo depois do parse, para o `GET` já mostrar o total.
+- T8: para caminhos inexistentes fora das raízes, a validação responde "outside the media roots", e não "not found", para não revelar se o arquivo existe. A fila é uma fatia com sinal de despertar, não um canal de tamanho fixo, para não ter limite artificial.
