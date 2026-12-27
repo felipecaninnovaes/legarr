@@ -4,3 +4,4 @@ Uma pasta por mudança: `NNNN-slug/` com `spec.md` (o quê/por quê), `plan.md` 
 
 | Nº | Título | Status |
 |---|---|---|
+| [0001](0001-file-translation-core/spec.md) | Núcleo de tradução de legendas por arquivo | aprovada |
