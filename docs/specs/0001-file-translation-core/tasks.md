@@ -56,7 +56,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `config_test.go::TestCreatesDefault` (CA25: `0600`, comentários, `Missing()` = 3 chaves), `TestEnvOverrides` (CA26), `TestInvalidYAML` e `TestWrongType` (CA27: erro cita arquivo e linha), `TestUnknownKey`, `TestSecretRedacted` (`fmt`, `slog`, JSON)
   - Verificar: `just test internal/config`
 
-- [ ] **T10** — Adapter OpenAI (chat completions)
+- [x] **T10** — Adapter OpenAI (chat completions)
   - Requisitos: R9, R16
   - Arquivos: `internal/openai/{openai.go,prompt.go,openai_test.go}`
   - Teste: `openai_test.go::TestTranslate` (CA29: `model`, mensagens, `Authorization` só com chave, resposta → `map[int]string`, cerca ```` ```json ````), `TestHTTPErrorScrubsKey` (401 ecoando a chave → erro sem a chave), `TestTimeout`
@@ -91,3 +91,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T7: novo código de motivo `read_error`, para falha ao ler uma legenda externa. O progresso é reportado também com `0/total` logo depois do parse, para o `GET` já mostrar o total.
 - T8: para caminhos inexistentes fora das raízes, a validação responde "outside the media roots", e não "not found", para não revelar se o arquivo existe. A fila é uma fatia com sinal de despertar, não um canal de tamanho fixo, para não ter limite artificial.
 - T9: o goccy não informa a linha em erros de tipos próprios, então `translator.timeout` é lido como texto e a linha é localizada com `yaml.PathString`. Arquivo vazio ou só com comentários vale como "usar os padrões" (o goccy zeraria a struct). Os comentários do `config.yaml` estão em inglês, como o resto das mensagens do binário.
+- T10: as falas vão num objeto JSON montado à mão, em ordem de ID (o `map` do Go ordenaria "10" antes de "7"). A resposta é lida token a token para preservar IDs repetidos, que o núcleo então rejeita. `temperature` não é enviado, porque alguns modelos de raciocínio recusam esse parâmetro.
