@@ -1,0 +1,21 @@
+{
+  "series": {"id": 42, "title": "Show", "path": "/data/tv/Show", "tvdbId": 123456, "type": "standard", "tags": []},
+  "episodes": [
+    {"id": 1001, "episodeNumber": 1, "seasonNumber": 1, "title": "Pilot", "seriesId": 42},
+    {"id": 1002, "episodeNumber": 2, "seasonNumber": 1, "title": "Second", "seriesId": 42}
+  ],
+  "episodeFiles": [
+    {"id": 501, "relativePath": "Season 01/Show - S01E01.mkv", "path": "/data/tv/Show/Season 01/Show - S01E01.mkv", "quality": "WEBDL-1080p"},
+    {"id": 502, "relativePath": "Season 01/Show - S01E02.mkv", "path": "/data/tv/Show/Season 01/Show - S01E02.mkv", "quality": "WEBDL-1080p"}
+  ],
+  "downloadClient": "qBittorrent",
+  "downloadClientType": "qBittorrent",
+  "downloadId": "ABCDEF0123456789",
+  "release": {"releaseTitle": "Show.S01.1080p.WEB-DL-GRP", "indexer": "Indexer", "size": 3000000000},
+  "fileCount": 2,
+  "sourcePath": "/downloads/Show.S01.1080p.WEB-DL-GRP",
+  "destinationPath": "/data/tv/Show/Season 01",
+  "eventType": "Download",
+  "instanceName": "Sonarr",
+  "applicationUrl": ""
+}

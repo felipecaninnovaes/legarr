@@ -14,7 +14,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `config_test.go::TestInstances` (CA1), `TestInstancesInvalid` (CA2: nome repetido, `type: lidarr`, url sem esquema, `from` relativo, nome fora de `[a-z0-9-]+`, `api_key` vazia; erro cita arquivo e linha), `TestInstanceSecretsRedacted` (CA3)
   - Verificar: `just test internal/config`
 
-- [ ] **T3** — `arr`: parser do webhook e `MapPath`
+- [x] **T3** — `arr`: parser do webhook e `MapPath`
   - Requisitos: R4, R5, R6
   - Arquivos: `internal/arr/{webhook.go,paths.go,webhook_test.go,paths_test.go,testdata/*.json}`
   - Teste: `webhook_test.go::TestParseWebhook` (CA6–CA10: Test, Download Sonarr/Radarr com `isUpgrade`, Grab/Rename/EpisodeFileDelete/Health, `download` minúsculo, payload Radarr em instância Sonarr, sem caminho, `episodeFiles` → ignored, sem `eventType`, `series.id` ausente → ItemID 0); `paths_test.go::TestMapPath` (CA11, CA12, `to` com e sem barra, `from` igual ao arquivo)

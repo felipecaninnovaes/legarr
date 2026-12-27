@@ -1,0 +1,39 @@
+{
+  "movie": {
+    "id": 7,
+    "title": "Movie",
+    "year": 2020,
+    "releaseDate": "2020-06-01",
+    "folderPath": "/data/movies/Movie (2020)",
+    "tmdbId": 555,
+    "imdbId": "tt0000555",
+    "overview": "",
+    "tags": []
+  },
+  "remoteMovie": {"tmdbId": 555, "imdbId": "tt0000555", "title": "Movie", "year": 2020},
+  "movieFile": {
+    "id": 301,
+    "relativePath": "Movie (2020).mkv",
+    "path": "/data/movies/Movie (2020)/Movie (2020).mkv",
+    "quality": "Bluray-1080p",
+    "qualityVersion": 1,
+    "releaseGroup": "GRP",
+    "sceneName": "Movie.2020.1080p.BluRay-GRP",
+    "indexerFlags": "0",
+    "size": 8000000000,
+    "dateAdded": "2026-12-27T12:00:00Z",
+    "sourcePath": "/downloads/Movie.2020.1080p.BluRay-GRP/movie.mkv"
+  },
+  "isUpgrade": true,
+  "downloadClient": "qBittorrent",
+  "downloadClientType": "qBittorrent",
+  "downloadId": "0123456789ABCDEF",
+  "deletedFiles": [
+    {"id": 300, "relativePath": "Movie (2020).mkv", "path": "/data/movies/Movie (2020)/Movie (2020).mkv", "quality": "WEBDL-720p", "recycleBinPath": ""}
+  ],
+  "customFormatInfo": {"customFormats": [], "customFormatScore": 0},
+  "release": {"releaseTitle": "Movie.2020.1080p.BluRay-GRP", "indexer": "Indexer", "size": 8000000000},
+  "eventType": "Download",
+  "instanceName": "Radarr",
+  "applicationUrl": ""
+}

@@ -1,0 +1,45 @@
+{
+  "series": {
+    "id": 42,
+    "title": "Show",
+    "titleSlug": "show",
+    "path": "/data/tv/Show",
+    "tvdbId": 123456,
+    "type": "standard",
+    "year": 2020,
+    "tags": []
+  },
+  "episodes": [
+    {
+      "id": 1001,
+      "episodeNumber": 1,
+      "seasonNumber": 1,
+      "title": "Pilot",
+      "airDate": "2020-01-01",
+      "airDateUtc": "2020-01-01T02:00:00Z",
+      "seriesId": 42,
+      "tvdbId": 7890
+    }
+  ],
+  "episodeFile": {
+    "id": 501,
+    "relativePath": "Season 01/Show - S01E01.mkv",
+    "path": "/data/tv/Show/Season 01/Show - S01E01.mkv",
+    "quality": "WEBDL-1080p",
+    "qualityVersion": 1,
+    "releaseGroup": "GRP",
+    "sceneName": "Show.S01E01.1080p.WEB-DL-GRP",
+    "size": 1500000000,
+    "dateAdded": "2026-12-27T12:00:00Z",
+    "sourcePath": "/downloads/Show.S01E01.1080p.WEB-DL-GRP/show.s01e01.mkv"
+  },
+  "isUpgrade": false,
+  "downloadClient": "qBittorrent",
+  "downloadClientType": "qBittorrent",
+  "downloadId": "ABCDEF0123456789",
+  "customFormatInfo": {"customFormats": [], "customFormatScore": 0},
+  "release": {"releaseTitle": "Show.S01E01.1080p.WEB-DL-GRP", "indexer": "Indexer", "size": 1500000000},
+  "eventType": "Download",
+  "instanceName": "Sonarr",
+  "applicationUrl": ""
+}

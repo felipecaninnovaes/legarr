@@ -1,0 +1,11 @@
+{
+  "series": {"id": 42, "title": "Show", "path": "/data/tv/Show", "tvdbId": 123456, "type": "standard", "tags": []},
+  "episodes": [{"id": 1001, "episodeNumber": 1, "seasonNumber": 1, "title": "Pilot", "seriesId": 42}],
+  "release": {"quality": "WEBDL-1080p", "releaseTitle": "Show.S01E01.1080p.WEB-DL-GRP", "indexer": "Indexer", "size": 1500000000},
+  "downloadClient": "qBittorrent",
+  "downloadClientType": "qBittorrent",
+  "downloadId": "ABCDEF0123456789",
+  "eventType": "Grab",
+  "instanceName": "Sonarr",
+  "applicationUrl": ""
+}
