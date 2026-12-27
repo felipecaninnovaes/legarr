@@ -50,7 +50,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `path_test.go::TestResolveVideoPath` (CA21: fora da raiz, `..`, symlink para fora, diretório, inexistente, `.txt`; não UTF-8, relativo); `service_test.go::TestDedup` (CA23, inclusive por symlink), `TestFIFOSingleWorker` (CA24), `TestProgress` (CA31: `50/120` após o 1º lote), `TestGetUnknown`
   - Verificar: `just test internal/translation`
 
-- [ ] **T9** — `internal/config`: YAML, env, modelo padrão e `Secret`
+- [x] **T9** — `internal/config`: YAML, env, modelo padrão e `Secret`
   - Requisitos: R14, R15, R16
   - Arquivos: `internal/config/{config.go,default.yaml,config_test.go}`, `go.mod`, `go.sum`
   - Teste: `config_test.go::TestCreatesDefault` (CA25: `0600`, comentários, `Missing()` = 3 chaves), `TestEnvOverrides` (CA26), `TestInvalidYAML` e `TestWrongType` (CA27: erro cita arquivo e linha), `TestUnknownKey`, `TestSecretRedacted` (`fmt`, `slog`, JSON)
@@ -90,3 +90,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T6: a saída é gravada com `0644`, porque o Plex/Jellyfin costumam rodar com outro usuário. O gosec foi desligado só em `_test.go` (`.golangci.yml`), já que os testes manipulam temporários criados por eles mesmos.
 - T7: novo código de motivo `read_error`, para falha ao ler uma legenda externa. O progresso é reportado também com `0/total` logo depois do parse, para o `GET` já mostrar o total.
 - T8: para caminhos inexistentes fora das raízes, a validação responde "outside the media roots", e não "not found", para não revelar se o arquivo existe. A fila é uma fatia com sinal de despertar, não um canal de tamanho fixo, para não ter limite artificial.
+- T9: o goccy não informa a linha em erros de tipos próprios, então `translator.timeout` é lido como texto e a linha é localizada com `yaml.PathString`. Arquivo vazio ou só com comentários vale como "usar os padrões" (o goccy zeraria a struct). Os comentários do `config.yaml` estão em inglês, como o resto das mensagens do binário.

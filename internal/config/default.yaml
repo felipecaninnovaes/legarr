@@ -1,0 +1,40 @@
+# legarr configuration.
+#
+# Environment variables override the values in this file; each key lists its
+# variable. legarr never rewrites this file after creating it. It may hold an
+# API key, so keep it readable only by legarr (chmod 600).
+
+# Directories legarr may read videos from and write subtitles to. Requests
+# for videos outside them are rejected. Use the paths as legarr sees them
+# (inside the container, if you run one).
+# Env: LEGARR_MEDIA_ROOTS (comma-separated)
+media_roots: []
+#  - /tv
+#  - /movies
+
+# Languages of the subtitle to translate from, in order of preference
+# (ISO 639-1 codes).
+# Env: LEGARR_SOURCE_LANGUAGES (comma-separated)
+source_languages: [en, es, ja]
+
+translator:
+  # Base URL of an OpenAI-compatible API, e.g. http://ollama:11434/v1 or
+  # https://openrouter.ai/api/v1
+  # Env: LEGARR_TRANSLATOR_BASE_URL
+  base_url: ""
+
+  # API key. Leave empty for a local Ollama.
+  # Env: LEGARR_TRANSLATOR_API_KEY
+  api_key: ""
+
+  # Model name, as the provider calls it.
+  # Env: LEGARR_TRANSLATOR_MODEL
+  model: ""
+
+  # Subtitle lines sent per request.
+  # Env: LEGARR_TRANSLATOR_BATCH_SIZE
+  batch_size: 50
+
+  # Maximum time for each request to the provider (e.g. 90s, 2m).
+  # Env: LEGARR_TRANSLATOR_TIMEOUT
+  timeout: 120s
