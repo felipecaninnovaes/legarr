@@ -8,7 +8,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: nenhum novo (docs)
   - Verificar: `just check`
 
-- [ ] **T2** — `legarr healthcheck`
+- [x] **T2** — `legarr healthcheck`
   - Requisitos: R6
   - Arquivos: `cmd/legarr/{healthcheck.go,healthcheck_test.go,main.go}`
   - Teste: `healthcheck_test.go::TestHealthcheck` (CA1: 200 → 0; CA2: 500 → 1, porta fechada → 1, servidor parado → 1 dentro do timeout curto), `TestHealthURL` (CA3: `""` → `127.0.0.1:6868`, `:7000` → `127.0.0.1:7000`, `localhost:7000`, `[::1]:7000`, endereço inválido → erro), `TestHealthcheckSubcommand` (despacho por `os.Args` não sobe o servidor)

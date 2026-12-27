@@ -28,7 +28,12 @@ var (
 	retryDelay = 2 * time.Second
 )
 
+const defaultAddr = ":6868"
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck(context.Background(), os.Getenv("LEGARR_ADDR"), os.Stderr))
+	}
 	if err := run(); err != nil {
 		slog.Error("legarr stopped", "err", err)
 		os.Exit(1)
@@ -38,7 +43,7 @@ func main() {
 func run() error {
 	addr := os.Getenv("LEGARR_ADDR")
 	if addr == "" {
-		addr = ":6868"
+		addr = defaultAddr
 	}
 
 	a, err := newApp(config.Dir(), web.Dist(), slog.Default())
