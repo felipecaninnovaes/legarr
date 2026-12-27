@@ -30,6 +30,9 @@ var (
 
 const defaultAddr = ":6868"
 
+// version is set at build time with -ldflags "-X main.version=...".
+var version = "dev"
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		os.Exit(healthcheck(context.Background(), os.Getenv("LEGARR_ADDR"), os.Stderr))
@@ -70,7 +73,7 @@ func run() error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("legarr listening", "addr", addr)
+		slog.Info("legarr listening", "addr", addr, "version", version)
 		errCh <- srv.ListenAndServe()
 	}()
 
@@ -89,6 +92,7 @@ func run() error {
 		return err
 	}
 	<-workerDone // the running job sees ctx canceled; its temp file is removed
+	slog.Info("legarr stopped")
 	return nil
 }
 

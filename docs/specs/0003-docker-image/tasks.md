@@ -14,7 +14,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `healthcheck_test.go::TestHealthcheck` (CA1: 200 → 0; CA2: 500 → 1, porta fechada → 1, servidor parado → 1 dentro do timeout curto), `TestHealthURL` (CA3: `""` → `127.0.0.1:6868`, `:7000` → `127.0.0.1:7000`, `localhost:7000`, `[::1]:7000`, endereço inválido → erro), `TestHealthcheckSubcommand` (despacho por `os.Args` não sobe o servidor)
   - Verificar: `just test ./cmd/legarr -run 'TestHealth'`
 
-- [ ] **T3** — Versão no log de subida e log de encerramento
+- [x] **T3** — Versão no log de subida e log de encerramento
   - Requisitos: R11 (binário), CA8 (log)
   - Arquivos: `cmd/legarr/main.go`
   - Teste: coberto pelo smoke test da T4 (`version=` e `legarr stopped`). Em Go só fica `main_test.go`, que continua passando.
