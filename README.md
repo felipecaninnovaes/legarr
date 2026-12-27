@@ -6,6 +6,27 @@ Muitos lançamentos, principalmente de anime, não têm legenda em português, e
 
 > **Status:** em desenvolvimento inicial. Já existe o núcleo de tradução por arquivo, disparado pela API HTTP. A integração com Sonarr/Radarr e a UI ainda não existem.
 
+## Instalação com Docker
+
+A imagem `ghcr.io/felipecaninnovaes/legarr` (`linux/amd64` e `linux/arm64`) já traz o `ffmpeg` e segue o modelo das imagens das *arr: configuração em `/config`, `PUID`/`PGID` e `TZ`.
+
+```bash
+curl -O https://raw.githubusercontent.com/felipecaninnovaes/legarr/main/docker-compose.example.yml
+mv docker-compose.example.yml docker-compose.yml   # troque /caminho/da/midia
+docker compose up -d                               # http://localhost:6868
+```
+
+Na primeira subida, o legarr cria `./config/config.yaml` e sobe "não configurado" até você informar o provedor de tradução (veja [Configuração](#configuração)). Depois de editar o arquivo, rode `docker compose restart legarr`.
+
+- **`PUID`/`PGID`** (padrão `1000`): o usuário que roda o legarr e é dono das legendas e do `/config`. Use os mesmos do Sonarr/Radarr, para que eles e o player leiam e removam as legendas sem erro de permissão. O container sobe como root só para ajustar esse usuário e o dono do `/config`; a mídia nunca tem o dono alterado. `PUID=0` funciona, mas roda o legarr como root: evite. Valor que não seja um inteiro não negativo impede a subida.
+- **Mídia no mesmo caminho das *arr.** Monte a biblioteca no mesmo caminho que o Sonarr/Radarr usam (no exemplo, `/data`) e aponte `LEGARR_MEDIA_ROOTS` para ele. Assim o caminho que chega pelo webhook já vale no legarr, sem `path_mappings`. Se os caminhos forem diferentes, use `path_mappings` na instância.
+- **`TZ`:** o fuso dos logs, ex.: `America/Sao_Paulo`.
+- **Tags:** `latest` e `X.Y.Z`/`X.Y` são releases; `edge` acompanha a `main` e `sha-<commit>` fixa um build.
+- **Saúde:** a imagem tem `HEALTHCHECK` (`legarr healthcheck`, que consulta `GET /api/health`), visível em `docker ps`.
+- **Proveniência:** `gh attestation verify oci://ghcr.io/felipecaninnovaes/legarr:latest --owner felipecaninnovaes`.
+
+Para construir e testar a imagem localmente: `just docker-smoke`.
+
 ## Rodando localmente
 
 Requer [devbox](https://www.jetify.com/devbox) (Go, Node, pnpm e as demais ferramentas são fixadas em `devbox.json`).

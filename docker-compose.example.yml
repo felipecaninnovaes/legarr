@@ -1,0 +1,33 @@
+# legarr com Docker Compose. Copie para docker-compose.yml, troque o caminho da
+# mídia e rode `docker compose up -d`. A UI fica em http://localhost:6868.
+services:
+  legarr:
+    image: ghcr.io/felipecaninnovaes/legarr:latest
+    container_name: legarr
+    environment:
+      # Dono das legendas e do /config. Use o mesmo PUID/PGID do Sonarr/Radarr,
+      # para que eles e o player leiam e removam as legendas sem erro.
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Sao_Paulo
+      # Onde o legarr pode ler vídeos e gravar legendas (dentro do container).
+      - LEGARR_MEDIA_ROOTS=/data
+      # Provedor de tradução: qualquer API compatível com OpenAI.
+      # Ollama em outro container da mesma rede:
+      # - LEGARR_TRANSLATOR_BASE_URL=http://ollama:11434/v1
+      # - LEGARR_TRANSLATOR_MODEL=qwen3:8b
+      # Ou um provedor externo (prefira um arquivo .env a deixar a chave aqui):
+      # - LEGARR_TRANSLATOR_BASE_URL=https://openrouter.ai/api/v1
+      # - LEGARR_TRANSLATOR_MODEL=<modelo>
+      # - LEGARR_TRANSLATOR_API_KEY=${LEGARR_TRANSLATOR_API_KEY}
+    volumes:
+      # config.yaml, criado na primeira subida. O Sonarr e o Radarr são
+      # declarados nele, em `instances` (url: http://sonarr:8989, api_key e
+      # webhook_token); a *arr chama http://legarr:6868/api/webhooks/<name>.
+      - ./config:/config
+      # A mídia no MESMO caminho em que o Sonarr/Radarr a veem (ex.: /data),
+      # assim o caminho do webhook vale aqui sem path_mappings.
+      - /caminho/da/midia:/data
+    ports:
+      - 6868:6868
+    restart: unless-stopped

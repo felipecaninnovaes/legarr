@@ -26,7 +26,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `docker/smoke-test.sh` (CA4, CA5, CA6, CA7, CA8, R5, R11); tamanho da imagem `amd64` registrado na nota de desvio
   - Verificar: `just docker-smoke` e `just check` (sem Docker)
 
-- [ ] **T5** — Compose de exemplo, README e `.env.example`
+- [x] **T5** — Compose de exemplo, README e `.env.example`
   - Requisitos: R7, R15
   - Arquivos: `docker-compose.example.yml`, `docker/compose.smoke.yml`, `docker/smoke-test.sh` (caso CA13), `README.md`, `.env.example`
   - Teste: `docker/smoke-test.sh` (CA13: compose + override sobe, cria `config.yaml`, `media_roots=[/data]` no log)

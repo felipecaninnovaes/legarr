@@ -1,0 +1,17 @@
+# Override of docker-compose.example.yml for docker/smoke-test.sh (CA13).
+# Changes only what the example asks to change (the media path) plus what
+# keeps the test isolated: image under test and a /config volume. The test
+# uses `compose run`, which publishes no host port and names the container.
+# The fake translator only makes legarr report its effective configuration.
+services:
+  legarr:
+    image: ${LEGARR_SMOKE_IMAGE:?}
+    environment:
+      - LEGARR_TRANSLATOR_BASE_URL=http://translator.invalid/v1
+      - LEGARR_TRANSLATOR_MODEL=smoke
+    volumes:
+      - config:/config
+      - ${LEGARR_SMOKE_MEDIA:?}:/data
+
+volumes:
+  config:

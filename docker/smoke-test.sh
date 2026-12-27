@@ -6,12 +6,24 @@ set -euo pipefail
 image="${1:?usage: $0 IMAGE [EXPECTED_VERSION]}"
 expected_version="${2:-}"
 prefix="legarr-smoke-$$"
+root="$(cd "$(dirname "$0")/.." && pwd)"
 containers=()
 volumes=()
+media=""
+
+compose() {
+	LEGARR_SMOKE_IMAGE="$image" LEGARR_SMOKE_MEDIA="$media" \
+		docker compose -p "$prefix" --project-directory "$root" \
+		-f "$root/docker-compose.example.yml" -f "$root/docker/compose.smoke.yml" "$@"
+}
 
 cleanup() {
 	for c in "${containers[@]}"; do docker rm -f "$c" >/dev/null 2>&1 || true; done
 	for v in "${volumes[@]}"; do docker volume rm -f "$v" >/dev/null 2>&1 || true; done
+	if [ -n "$media" ]; then
+		compose down -v >/dev/null 2>&1 || true
+		rmdir "$media" || true
+	fi
 }
 trap cleanup EXIT
 
@@ -96,6 +108,17 @@ for env in PUID=abc PGID=-1; do
 	grep -q "legarr listening" <<<"$out" && fail "$env: legarr started"
 done
 pass "invalid PUID/PGID"
+
+# CA13: docker-compose.example.yml, with only the media path changed, starts
+# legarr, creates config.yaml and makes /data the effective media root.
+media="$(mktemp -d)"
+containers+=("$prefix-compose")
+compose run -d --quiet-pull --name "$prefix-compose" legarr >/dev/null 2>&1 || fail "compose run"
+wait_healthy compose
+docker exec "$prefix-compose" test -f /config/config.yaml || fail "compose: no config.yaml"
+docker logs "$prefix-compose" 2>&1 | grep -q 'translations enabled media_roots=\[/data\]' ||
+	fail "compose: effective media_roots is not [/data]"
+pass "compose example"
 
 # Uncompressed content; `docker image inspect` also counts compressed blobs.
 echo "image size: $(docker run --rm --entrypoint du "$image" -sxm / | cut -f1) MiB"
