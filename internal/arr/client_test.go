@@ -3,6 +3,7 @@ package arr
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -94,6 +95,56 @@ func TestRescanFailures(t *testing.T) {
 			}
 			if strings.Contains(err.Error(), key) {
 				t.Errorf("err leaks the key: %v", err)
+			}
+		})
+	}
+}
+
+// The API key must not follow a redirect to another host.
+func TestRescanDoesNotFollowRedirects(t *testing.T) {
+	elsewhere, calls := fakeArr(t, http.StatusOK, "{}")
+	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, elsewhere.URL+"/login", http.StatusFound)
+	}))
+	t.Cleanup(redirect.Close)
+	err := New(Sonarr, redirect.URL, "k", time.Second).Rescan(context.Background(), 1)
+	if err == nil || err.Error() != "http_status: 302 Found" {
+		t.Errorf("err = %v, want http_status: 302 Found", err)
+	}
+	select {
+	case c := <-calls:
+		t.Errorf("redirect followed: %+v", c)
+	default:
+	}
+}
+
+// Reason is short and never names the *arr's address, which the job shows.
+func TestRescanErrorReason(t *testing.T) {
+	broken, _ := fakeArr(t, http.StatusInternalServerError, "boom")
+	release := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(func() { close(release); slow.Close() })
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closed.Close()
+
+	for _, tt := range []struct{ name, url, want string }{
+		{"500", broken.URL, "http_status: 500 Internal Server Error"},
+		{"timeout", slow.URL, "request_failed: timeout"},
+		{"connection refused", closed.URL, "request_failed: connection error"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := New(Sonarr, tt.url, "k", 50*time.Millisecond).Rescan(context.Background(), 1)
+			var r interface{ Reason() string }
+			if !errors.As(err, &r) || r.Reason() != tt.want {
+				t.Fatalf("err = %v, want reason %q", err, tt.want)
+			}
+			if host := strings.TrimPrefix(tt.url, "http://"); strings.Contains(r.Reason(), host) {
+				t.Errorf("reason names the host: %q", r.Reason())
 			}
 		})
 	}

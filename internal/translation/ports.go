@@ -24,7 +24,9 @@ type Prober interface {
 }
 
 // Rescanner asks the Sonarr or Radarr instance that sent a webhook to
-// rescan a series or movie, so it picks up the new subtitle.
+// rescan a series or movie, so it picks up the new subtitle. If an error
+// has a Reason() string method, the job shows that reason and the full
+// error goes only to the log.
 type Rescanner interface {
 	Rescan(ctx context.Context, instance string, itemID int) error
 }

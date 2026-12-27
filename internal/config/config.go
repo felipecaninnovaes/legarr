@@ -189,6 +189,10 @@ func decode(data []byte) (Config, error) {
 
 var instanceName = regexp.MustCompile(`^[a-z0-9-]+$`)
 
+// minWebhookToken keeps tokens out of brute-force reach: the webhook route
+// has no rate limit.
+const minWebhookToken = 32
+
 // validateInstances checks instances here rather than in validate, because
 // only the raw file can tell the line of each item (CA2).
 func validateInstances(data []byte, instances []Instance) error {
@@ -213,6 +217,8 @@ func validateInstances(data []byte, instances []Instance) error {
 			return fail("url", "%q must be an http(s) URL", in.URL)
 		case in.APIKey == "":
 			return fail("api_key", "required")
+		case in.WebhookToken != "" && len(in.WebhookToken) < minWebhookToken:
+			return fail("webhook_token", "must have at least %d characters (try openssl rand -hex 32)", minWebhookToken)
 		}
 		seen[in.Name] = true
 		for j, m := range in.PathMappings {

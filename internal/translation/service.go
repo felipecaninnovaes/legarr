@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -212,25 +213,32 @@ func (s *Service) process(ctx context.Context, id string) {
 	s.log.Log(ctx, level, "translation finished", "id", id, "path", path, "status", res.Status, "reason", res.Reason, "output", res.Output)
 
 	if trigger != nil {
-		s.requestRescan(ctx, id, *trigger)
+		// Shutdown does not cut a rescan short; the adapter's timeout does.
+		s.requestRescan(context.WithoutCancel(ctx), id, *trigger)
 	}
 }
 
 // requestRescan runs in the worker: the adapter's timeout bounds the wait.
 // A failure is recorded on the job, which stays done (R10).
 func (s *Service) requestRescan(ctx context.Context, id string, t Trigger) {
-	r := Rescan{Status: RescanOK}
+	r, detail := Rescan{Status: RescanOK}, ""
 	if t.ItemID == 0 {
 		r = Rescan{Status: RescanFailed, Reason: ReasonMissingID}
 	} else if err := s.rescan.Rescan(ctx, t.Instance, t.ItemID); err != nil {
-		r = Rescan{Status: RescanFailed, Reason: err.Error()}
+		r, detail = Rescan{Status: RescanFailed, Reason: err.Error()}, err.Error()
+		if re, ok := errors.AsType[interface {
+			error
+			Reason() string
+		}](err); ok {
+			r.Reason = re.Reason()
+		}
 	}
 	s.mu.Lock()
 	s.jobs[id].Rescan = &r
 	s.mu.Unlock()
 
 	if r.Status == RescanFailed {
-		s.log.Warn("rescan failed", "id", id, "instance", t.Instance, "item_id", t.ItemID, "reason", r.Reason)
+		s.log.Warn("rescan failed", "id", id, "instance", t.Instance, "item_id", t.ItemID, "reason", r.Reason, "err", detail)
 		return
 	}
 	s.log.Info("rescan requested", "id", id, "instance", t.Instance, "item_id", t.ItemID)

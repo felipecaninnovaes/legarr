@@ -30,7 +30,7 @@ Esta spec liga o legarr ao **Connect → Webhook** do Sonarr e do Radarr. Cada i
 ## Requisitos
 | ID | Requisito | Prioridade |
 |---|---|---|
-| R1 | O `config.yaml` deve aceitar uma lista `instances`, em que cada item tem `name` (único, `[a-z0-9-]+`), `type` (`sonarr` ou `radarr`), `url` (http/https), `api_key`, `webhook_token` (opcional) e `path_mappings` (lista de `{from, to}` com caminhos absolutos). Valor inválido, nome repetido ou tipo desconhecido impede o servidor de subir, com erro que cita arquivo e linha, como no CA27 da 0001. | obrigatório |
+| R1 | O `config.yaml` deve aceitar uma lista `instances`, em que cada item tem `name` (único, `[a-z0-9-]+`), `type` (`sonarr` ou `radarr`), `url` (http/https), `api_key`, `webhook_token` (opcional; quando preenchido, com pelo menos 32 caracteres) e `path_mappings` (lista de `{from, to}` com caminhos absolutos). Valor inválido, nome repetido ou tipo desconhecido impede o servidor de subir, com erro que cita arquivo e linha, como no CA27 da 0001. | obrigatório |
 | R2 | `POST /api/webhooks/{name}` deve exigir Basic auth em que a **senha** é o `webhook_token` da instância (o usuário é ignorado), comparada em tempo constante. Instância inexistente, instância sem `webhook_token`, credencial ausente ou errada: todos respondem `401` com o mesmo corpo, sem criar job e sem revelar qual foi o motivo. | obrigatório |
 | R3 | O webhook deve exigir `Content-Type: application/json` (senão `415`) e aceitar corpo de até 1 MiB (senão `400`). JSON malformado responde `400`. | obrigatório |
 | R4 | Pelo campo `eventType`: `Test` responde `200` sem criar job; `Download` (importação, inclusive com `isUpgrade: true`) cria o job; qualquer outro valor responde `200` com `{"status": "ignored"}` sem criar job. | obrigatório |
@@ -112,4 +112,5 @@ Cada critério vira pelo menos um teste. "*arr falsa" é um servidor `httptest` 
 | Data | Mudança | Motivo |
 |---|---|---|
 | 2026-12-27 | Criação e aprovação | — |
+| 2026-12-27 | R1: `webhook_token` com pelo menos 32 caracteres. R10/R11: `rescan.reason` traz só o código (`request_failed: timeout`, `request_failed: connection error`, `http_status: …`), e o erro completo fica no log. O rescan não segue redirects. | Revisão de segurança: a rota não tem rate limit; o erro de rede expunha o endereço interno da *arr num endpoint sem autenticação; um redirect para outro host levaria o `X-Api-Key`. |
 | 2026-12-27 | R5 e CA10: `Download` do Sonarr com `episodeFiles` (*import complete*) responde `200 ignored`, e não `400`. Questões em aberto respondidas. | No código do Sonarr, o *On Import Complete* usa `eventType: Download`, então pela regra antiga ele responderia `400` e o webhook apareceria como falho no Sonarr. |

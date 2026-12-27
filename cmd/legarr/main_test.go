@@ -166,7 +166,7 @@ func TestInvalidInstanceStops(t *testing.T) {
 // rescan reaches the *arr with its API key, and neither the key the *arr
 // echoes back nor the webhook token shows up in logs or responses.
 func TestWebhookWiredSecretsNeverLeak(t *testing.T) {
-	const apiKey, token = "arr-key-segredo", "hook-token-segredo"
+	const apiKey, token = "arr-key-segredo", "hook-token-segredo-0123456789abcdef"
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
 		_, _ = io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"{\"1\": \"Olá\"}"}}]}`)

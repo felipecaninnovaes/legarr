@@ -49,7 +49,7 @@ instances: []
 #    type: sonarr             # sonarr or radarr
 #    url: http://sonarr:8989
 #    api_key: ""              # Settings → General → API Key
-#    webhook_token: ""        # long random string; empty disables the webhook
+#    webhook_token: ""        # at least 32 characters (openssl rand -hex 32); empty disables the webhook
 #    path_mappings:           # paths as the *arr sees them → as legarr does
 #      - from: /data/tv
 #        to: /tv

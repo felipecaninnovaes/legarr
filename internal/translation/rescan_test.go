@@ -172,6 +172,63 @@ func TestRescanFailureKeepsDone(t *testing.T) {
 	}
 }
 
+// reasonError is an error whose Reason is shorter than its message.
+type reasonError struct{ reason, msg string }
+
+func (e reasonError) Error() string  { return e.msg }
+func (e reasonError) Reason() string { return e.reason }
+
+// The job shows the adapter's short reason; the log has the full error.
+func TestRescanReasonAndLog(t *testing.T) {
+	dir := mediaDir(t, "a.mkv")
+	err := reasonError{reason: "request_failed: connection error", msg: `request_failed: Post "http://10.0.0.5:8989/api/v3/command": connection refused`}
+	s, logs := startRescanService(t, &stubRunner{}, newFakeRescanner(err), dir)
+	j, _, _ := s.SubmitTriggered(filepath.Join(dir, "a.mkv"), sonarrTrigger)
+	j = waitFor(t, s, j.ID, rescanned)
+	if j.Rescan.Reason != "request_failed: connection error" {
+		t.Errorf("reason = %q", j.Rescan.Reason)
+	}
+	if !strings.Contains(logs.String(), "10.0.0.5:8989") {
+		t.Errorf("log lacks the full error:\n%s", logs.String())
+	}
+}
+
+// blockingRescanner waits for release, reporting whether ctx was canceled.
+type blockingRescanner struct {
+	started, release chan struct{}
+	canceled         chan bool
+}
+
+func (b blockingRescanner) Rescan(ctx context.Context, _ string, _ int) error {
+	close(b.started)
+	<-b.release
+	b.canceled <- ctx.Err() != nil
+	return nil
+}
+
+// A rescan in progress at shutdown is not canceled; the adapter's timeout
+// bounds it.
+func TestRescanSurvivesShutdown(t *testing.T) {
+	dir := mediaDir(t, "a.mkv")
+	rs := blockingRescanner{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan bool, 1)}
+	s := NewService(&stubRunner{}, rs, []string{dir}, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { s.Run(ctx); close(done) }()
+
+	j, _, _ := s.SubmitTriggered(filepath.Join(dir, "a.mkv"), sonarrTrigger)
+	<-rs.started
+	cancel()
+	close(rs.release)
+	<-done
+	if <-rs.canceled {
+		t.Error("rescan context was canceled at shutdown")
+	}
+	if j, _ = s.Get(j.ID); j.Rescan == nil || j.Rescan.Status != RescanOK {
+		t.Errorf("rescan = %+v", j.Rescan)
+	}
+}
+
 // CA20 (R13): a webhook for a video with a running manual job adopts it.
 func TestTriggerAdoptsManualJob(t *testing.T) {
 	dir := mediaDir(t, "a.mkv")

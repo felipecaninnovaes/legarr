@@ -78,7 +78,7 @@ Com o webhook configurado, cada arquivo que o Sonarr ou o Radarr importar ou atu
    - **Triggers:** *On File Import* (no Radarr, *On Import*) e *On File Upgrade* (no Radarr, *On Upgrade*). Os demais eventos são aceitos e ignorados, inclusive *On Import Complete*.
 3. Reinicie o legarr e clique em **Test** na *arr. A resposta deve ser `200`.
 
-Sem `webhook_token`, toda chamada responde `401`. O token vai em Basic auth: use HTTPS (um proxy reverso) se a *arr e o legarr não estiverem na mesma rede confiável. O resultado do rescan aparece em `GET /api/translations/{id}`, em `rescan.status` (`pending`, `ok` ou `failed` com `reason`). O rescan roda depois da tradução, no mesmo worker, e espera até 30 s. Uma *arr fora do ar atrasa a fila, mas não marca o job como falho.
+Sem `webhook_token`, toda chamada responde `401`. O token precisa ter pelo menos 32 caracteres. O token vai em Basic auth: use HTTPS (um proxy reverso) se a *arr e o legarr não estiverem na mesma rede confiável. O resultado do rescan aparece em `GET /api/translations/{id}`, em `rescan.status` (`pending`, `ok` ou `failed` com `reason`, por exemplo `request_failed: timeout` ou `http_status: 401 Unauthorized`; o erro completo fica no log). O legarr não segue redirects da *arr: aponte a `url` direto para ela, e não para uma página de login. O rescan roda depois da tradução, no mesmo worker, e espera até 30 s. Uma *arr fora do ar atrasa a fila, mas não marca o job como falho.
 
 ### Teste manual com uma *arr real
 

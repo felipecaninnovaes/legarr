@@ -217,7 +217,7 @@ instances:
     type: sonarr
     url: http://sonarr:8989
     api_key: sonarr-key
-    webhook_token: tv-token
+    webhook_token: tv-token-0123456789abcdef0123456789
     path_mappings:
       - from: /data/tv
         to: /tv
@@ -240,7 +240,7 @@ func TestInstances(t *testing.T) {
 	}
 	tv, movies := cfg.Instances[0], cfg.Instances[1]
 	if tv.Name != "sonarr-tv" || tv.Type != InstanceSonarr || tv.URL != "http://sonarr:8989" ||
-		tv.APIKey.Reveal() != "sonarr-key" || tv.WebhookToken.Reveal() != "tv-token" ||
+		tv.APIKey.Reveal() != "sonarr-key" || tv.WebhookToken.Reveal() != "tv-token-0123456789abcdef0123456789" ||
 		!slices.Equal(tv.PathMappings, []PathMapping{{From: "/data/tv", To: "/tv"}}) {
 		t.Errorf("sonarr instance = %+v", tv)
 	}
@@ -272,6 +272,7 @@ func TestInstancesInvalid(t *testing.T) {
 		{"relative from", item("    path_mappings:\n      - from: data/tv\n        to: /tv\n"), "from", "[7:"},
 		{"relative to", item("    path_mappings:\n      - from: /data/tv\n        to: tv\n"), "to", "[8:"},
 		{"unknown key", item("    token: x\n"), "token", "[6:"},
+		{"short webhook token", item("    webhook_token: sonarr\n"), "at least 32", "[6:"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -310,7 +311,7 @@ func TestInstanceSecretsRedacted(t *testing.T) {
 		"slog": logs.String(),
 		"json": string(js),
 	} {
-		for _, secret := range []string{"sonarr-key", "radarr-key", "tv-token"} {
+		for _, secret := range []string{"sonarr-key", "radarr-key", "tv-token-0123456789abcdef0123456789"} {
 			if strings.Contains(out, secret) {
 				t.Errorf("%s leaks %s: %s", name, secret, out)
 			}
