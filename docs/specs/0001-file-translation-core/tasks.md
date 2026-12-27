@@ -62,7 +62,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `openai_test.go::TestTranslate` (CA29: `model`, mensagens, `Authorization` só com chave, resposta → `map[int]string`, cerca ```` ```json ````), `TestHTTPErrorScrubsKey` (401 ecoando a chave → erro sem a chave), `TestTimeout`
   - Verificar: `just test internal/openai`
 
-- [ ] **T11** — Adapter `ffprobe`/`ffmpeg` e integração real
+- [x] **T11** — Adapter `ffprobe`/`ffmpeg` e integração real
   - Requisitos: R5, R8
   - Arquivos: `internal/ffmpeg/{ffmpeg.go,ffmpeg_test.go,integration_test.go,testdata/ffprobe-*.json}`
   - Teste: `ffmpeg_test.go::TestParseStreams` (fixture: subrip/ass/pgs, `language`, `title`, `forced`, `hearing_impaired`), `TestMissingBinary` (erro claro); `integration_test.go::TestEndToEndMKV` (CA30, `t.Skip` sem `ffmpeg`)
@@ -92,3 +92,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T8: para caminhos inexistentes fora das raízes, a validação responde "outside the media roots", e não "not found", para não revelar se o arquivo existe. A fila é uma fatia com sinal de despertar, não um canal de tamanho fixo, para não ter limite artificial.
 - T9: o goccy não informa a linha em erros de tipos próprios, então `translator.timeout` é lido como texto e a linha é localizada com `yaml.PathString`. Arquivo vazio ou só com comentários vale como "usar os padrões" (o goccy zeraria a struct). Os comentários do `config.yaml` estão em inglês, como o resto das mensagens do binário.
 - T10: as falas vão num objeto JSON montado à mão, em ordem de ID (o `map` do Go ordenaria "10" antes de "7"). A resposta é lida token a token para preservar IDs repetidos, que o núcleo então rejeita. `temperature` não é enviado, porque alguns modelos de raciocínio recusam esse parâmetro.
+- T11: os caminhos vão para o ffmpeg com o prefixo `file:`, para que nomes como `-x.mkv` ou `concat:...` não sejam lidos como opções ou protocolos. O teste de integração também extrai uma faixa ASS (`TestProbeAndExtract`).
