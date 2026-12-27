@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/felipecaninnovaes/legarr/internal/subtitle"
@@ -34,6 +35,11 @@ const (
 	ReasonTranslationFailed    = "translation_failed"
 	ReasonWriteError           = "write_error"
 )
+
+// MaxSourceBytes bounds a source subtitle; real ones are well under 5 MB.
+const MaxSourceBytes = 50 << 20
+
+var maxSourceBytes int64 = MaxSourceBytes // lowered in tests
 
 // Result is how a job ended.
 type Result struct {
@@ -88,7 +94,7 @@ func (r *Runner) translate(ctx context.Context, video string, src Candidate, pro
 	var data []byte
 	var err error
 	if src.Kind == KindExternal {
-		data, err = os.ReadFile(src.File)
+		data, err = readLimited(src.File, maxSourceBytes)
 		if err != nil {
 			return failed(ReasonReadError, err)
 		}
@@ -131,6 +137,23 @@ func (r *Runner) translate(ctx context.Context, video string, src Candidate, pro
 		return failed(ReasonWriteError, err)
 	}
 	return Result{Status: StatusDone, Output: out}
+}
+
+// readLimited reads a file, failing if it is larger than limit bytes.
+func readLimited(path string, limit int64) ([]byte, error) {
+	f, err := os.Open(path) //nolint:gosec // a sidecar of a validated video path
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%s is larger than %d MB", path, limit>>20)
+	}
+	return data, nil
 }
 
 func failed(reason string, err error) Result {

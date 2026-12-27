@@ -22,14 +22,18 @@ var ErrNotInstalled = errors.New("not installed")
 type Prober struct {
 	FFprobe string
 	FFmpeg  string
+	// MaxOutput bounds an extracted track, in bytes.
+	MaxOutput int64
 }
 
 // New returns a Prober using "ffprobe" and "ffmpeg" from PATH.
-func New() *Prober { return &Prober{FFprobe: "ffprobe", FFmpeg: "ffmpeg"} }
+func New() *Prober {
+	return &Prober{FFprobe: "ffprobe", FFmpeg: "ffmpeg", MaxOutput: translation.MaxSourceBytes}
+}
 
 // Tracks lists the subtitle streams of video.
 func (p *Prober) Tracks(ctx context.Context, video string) ([]translation.Track, error) {
-	out, err := run(ctx, p.FFprobe,
+	out, err := run(ctx, p.FFprobe, 0,
 		"-v", "error",
 		"-select_streams", "s",
 		"-show_entries", "stream=index,codec_name:stream_disposition=forced,hearing_impaired:stream_tags=language,title",
@@ -47,7 +51,7 @@ func (p *Prober) Extract(ctx context.Context, video string, t translation.Track)
 	if err != nil {
 		return nil, err
 	}
-	return run(ctx, p.FFmpeg, args...)
+	return run(ctx, p.FFmpeg, p.MaxOutput, args...)
 }
 
 func extractArgs(video string, t translation.Track) ([]string, error) {
@@ -102,12 +106,34 @@ func parseStreams(data []byte) ([]translation.Track, error) {
 	return tracks, nil
 }
 
-// run executes bin with args (no shell) and returns its stdout.
-func run(ctx context.Context, bin string, args ...string) ([]byte, error) {
-	var stdout, stderr bytes.Buffer
+// errTooLarge stops a command whose output exceeds its limit.
+var errTooLarge = errors.New("output too large")
+
+// limitedBuffer fails writes past limit bytes (0 means no limit). The buffer
+// is not embedded: its ReadFrom would let io.Copy bypass Write.
+type limitedBuffer struct {
+	buf   bytes.Buffer
+	limit int64
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if b.limit > 0 && int64(b.buf.Len()+len(p)) > b.limit {
+		return 0, errTooLarge
+	}
+	return b.buf.Write(p)
+}
+
+// run executes bin with args (no shell) and returns its stdout, failing if
+// it exceeds limit bytes (0 means no limit).
+func run(ctx context.Context, bin string, limit int64, args ...string) ([]byte, error) {
+	stdout := &limitedBuffer{limit: limit}
+	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // fixed binaries, arguments passed separately
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.Stdout, cmd.Stderr = stdout, &stderr
 	if err := cmd.Run(); err != nil {
+		if errors.Is(err, errTooLarge) {
+			return nil, fmt.Errorf("%s output is larger than %d bytes", bin, limit)
+		}
 		if errors.Is(err, exec.ErrNotFound) {
 			return nil, fmt.Errorf("%s %w (install ffmpeg)", bin, ErrNotInstalled)
 		}
@@ -117,5 +143,5 @@ func run(ctx context.Context, bin string, args ...string) ([]byte, error) {
 		}
 		return nil, fmt.Errorf("%s failed: %w: %s", bin, err, msg)
 	}
-	return stdout.Bytes(), nil
+	return stdout.buf.Bytes(), nil
 }

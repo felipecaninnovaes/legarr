@@ -116,3 +116,16 @@ func TestEndToEndMKV(t *testing.T) {
 		}
 	}
 }
+
+func TestExtractTooLarge(t *testing.T) {
+	video := makeMKV(t)
+	p := New()
+	p.MaxOutput = 10
+	tracks, err := p.Tracks(context.Background(), video)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Extract(context.Background(), video, tracks[0]); err == nil || !strings.Contains(err.Error(), "larger than") {
+		t.Errorf("err = %v, want size limit error", err)
+	}
+}

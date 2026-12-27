@@ -323,3 +323,18 @@ func keys(m map[string]string) []string {
 	}
 	return out
 }
+
+// A huge source subtitle fails the job instead of exhausting memory.
+func TestRunSourceTooLarge(t *testing.T) {
+	old := maxSourceBytes
+	maxSourceBytes = int64(len(srtEN)) - 1
+	t.Cleanup(func() { maxSourceBytes = old })
+
+	res, _, tr := run(t, runCase{files: map[string]string{"Show S01E01.en.srt": srtEN}})
+	if res.Status != StatusFailed || !strings.HasPrefix(res.Reason, ReasonReadError+": ") || !strings.Contains(res.Reason, "larger than") {
+		t.Errorf("result = %+v", res)
+	}
+	if tr.callCount() != 0 {
+		t.Error("translator called")
+	}
+}
