@@ -38,3 +38,22 @@ func echo(b Batch) []Line {
 	}
 	return out
 }
+
+// fakeProber serves fixed tracks; data maps a track index to its content.
+type fakeProber struct {
+	tracks     []Track
+	data       map[int][]byte
+	tracksErr  error
+	extractErr error
+}
+
+func (f *fakeProber) Tracks(context.Context, string) ([]Track, error) {
+	return f.tracks, f.tracksErr
+}
+
+func (f *fakeProber) Extract(_ context.Context, _ string, t Track) ([]byte, error) {
+	if f.extractErr != nil {
+		return nil, f.extractErr
+	}
+	return f.data[t.Index], nil
+}

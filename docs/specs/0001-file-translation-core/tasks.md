@@ -38,7 +38,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `output_test.go::TestOutputName` (CA17: `Show S01E01.mkv` → `.pt-BR.srt`/`.pt-BR.ass`), `TestWriteAtomicExisting` (CA18: arquivo intacto, `ErrOutputExists`), `TestWriteAtomicCleansTemp` (diretório sem escrita → erro e nenhum `.legarr-*.tmp`)
   - Verificar: `just test internal/translation`
 
-- [ ] **T7** — Porta `Prober` e `Runner` (um job do começo ao fim)
+- [x] **T7** — Porta `Prober` e `Runner` (um job do começo ao fim)
   - Requisitos: R2, R4, R5 (orquestração), R6, R7, R8
   - Arquivos: `internal/translation/{runner.go,runner_test.go}`, `fakes_test.go`
   - Teste: `runner_test.go::TestRun` em tabela com prober e tradutor falsos: CA1 (tradutor não chamado), CA4, CA5–CA10, CA12 (arquivo ASS gerado), CA13, CA15/CA16 (diretório sem `.pt-BR.*` nem `.tmp`), CA17, CA18, `empty_source`, `parse_error`, `probe_error`/`extract_error`
@@ -88,3 +88,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T4: no R3, a prioridade dentro do idioma ficou completa > forced/signs, depois comum > SDH, depois externa > embutida. Assim uma externa SDH ou forced perde para uma embutida completa (o R3 lista os critérios, mas não diz qual pesa mais). As portas `Track`/`Prober` foram para `ports.go` já nesta tarefa.
 - T5: `Translator.Translate` devolve `[]Line` em vez de `map[int]string`, para o núcleo detectar IDs repetidos (R7). `BatchOptions.RetryDelay` (espera entre tentativas) foi incluído para não martelar o provedor em caso de 429/5xx; o padrão é definido na ligação.
 - T6: a saída é gravada com `0644`, porque o Plex/Jellyfin costumam rodar com outro usuário. O gosec foi desligado só em `_test.go` (`.golangci.yml`), já que os testes manipulam temporários criados por eles mesmos.
+- T7: novo código de motivo `read_error`, para falha ao ler uma legenda externa. O progresso é reportado também com `0/total` logo depois do parse, para o `GET` já mostrar o total.
