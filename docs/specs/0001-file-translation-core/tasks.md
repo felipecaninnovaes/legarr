@@ -8,7 +8,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: nenhum novo (docs/ambiente); `ffmpeg -version` dentro do `devbox shell`
   - Verificar: `devbox run -- ffmpeg -version && just check`
 
-- [ ] **T2** — `internal/subtitle`: decodificação e SRT
+- [x] **T2** — `internal/subtitle`: decodificação e SRT
   - Requisitos: R6, R8 (parte SRT), casos de borda de encoding
   - Arquivos: `internal/subtitle/{doc.go,decode.go,srt.go,decode_test.go,srt_test.go}`
   - Teste: `decode_test.go::TestDecode` (UTF-8, BOM UTF-8, UTF-16 BOM, Windows-1252); `srt_test.go::TestSRTRoundTrip` (CA13: contagem e tempos), `TestSRTParseError` (linha no erro), `TestSRTEmpty`
@@ -83,3 +83,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 ## Notas de desvio
 <!-- T#: o que mudou em relação ao plano e por quê -->
 - T1: o ADR 0004 entrou no commit do plano; aqui só o `ffmpeg`. Usei o pacote `ffmpeg-headless` (sem SDL/GTK), mais leve para o CI.
+- T2: `tags.go` (segmentação e marcadores) entrou aqui porque o SRT já precisa dele; a T3 acrescenta o lado ASS. O SRT é renumerado ao gravar, e as linhas de tempo são mantidas.
