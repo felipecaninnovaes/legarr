@@ -26,7 +26,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `candidates_test.go::TestHasPortuguese` (CA2, CA3, CA4, externa vazia não conta — CA18), `TestSelectSource` (CA5–CA9, `und` inelegível), `TestDiscoverExternal` (nomes `<base>.<lang>[.forced|.sdh].<ext>`)
   - Verificar: `just test internal/translation`
 
-- [ ] **T5** — Porta `Translator` e pipeline de lotes
+- [x] **T5** — Porta `Translator` e pipeline de lotes
   - Requisitos: R6, R7, R17 (callback)
   - Arquivos: `internal/translation/{translate.go,translate_test.go,fakes_test.go}`
   - Teste: `translate_test.go::TestBatches` (CA11: 50/50/20, IDs sequenciais, 5 falas de contexto), `TestRetryThenSuccess` (CA14), `TestExhaustedRetries` (CA15: exatamente 3 chamadas, motivo de validação), `TestTranslatorError` (CA16), `TestProgressCallback`
@@ -86,3 +86,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T2: `tags.go` (segmentação e marcadores) entrou aqui porque o SRT já precisa dele; a T3 acrescenta o lado ASS. O SRT é renumerado ao gravar, e as linhas de tempo são mantidas.
 - T3: as fixtures ASS ficaram inline nos testes em vez de `testdata/`.
 - T4: no R3, a prioridade dentro do idioma ficou completa > forced/signs, depois comum > SDH, depois externa > embutida. Assim uma externa SDH ou forced perde para uma embutida completa (o R3 lista os critérios, mas não diz qual pesa mais). As portas `Track`/`Prober` foram para `ports.go` já nesta tarefa.
+- T5: `Translator.Translate` devolve `[]Line` em vez de `map[int]string`, para o núcleo detectar IDs repetidos (R7). `BatchOptions.RetryDelay` (espera entre tentativas) foi incluído para não martelar o provedor em caso de 429/5xx; o padrão é definido na ligação.
