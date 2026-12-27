@@ -4,6 +4,10 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 
 ## [Unreleased]
 
+<!-- Seções possíveis: Added, Changed, Deprecated, Removed, Fixed, Security -->
+
+## [0.1.0] - 2026-12-27
+
 ### Added
 - Esqueleto do serviço: servidor HTTP com `GET /api/health` e UI web (React) embutida no binário.
 - Tradução de legendas por arquivo: `POST /api/translations` com o caminho de um vídeo detecta se já há legenda pt-BR, escolhe a melhor legenda de origem (externa ou embutida, SRT ou ASS), traduz em lotes com um LLM compatível com OpenAI (Ollama, OpenRouter…) preservando tempos e estilos, e grava `<vídeo>.pt-BR.srt|ass` ao lado do vídeo. O andamento fica em `GET /api/translations/{id}`.
@@ -13,4 +17,5 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 - Subcomando `legarr healthcheck`, que sai com `0` se `GET /api/health` responder `200`.
 - O log de subida mostra a versão (`version=`), e o encerramento limpo registra `legarr stopped`.
 
-<!-- Seções possíveis: Added, Changed, Deprecated, Removed, Fixed, Security -->
+[Unreleased]: https://github.com/felipecaninnovaes/legarr/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/felipecaninnovaes/legarr/releases/tag/v0.1.0
