@@ -54,7 +54,7 @@ func mediaDir(t *testing.T, names ...string) string {
 
 func startService(t *testing.T, r JobRunner, root string) *Service {
 	t.Helper()
-	s := NewService(r, []string{root}, nil)
+	s := NewService(r, nil, []string{root}, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { s.Run(ctx); close(done) }()
@@ -163,7 +163,7 @@ func TestFIFOSingleWorker(t *testing.T) {
 }
 
 func TestGetUnknown(t *testing.T) {
-	s := NewService(&stubRunner{}, nil, nil)
+	s := NewService(&stubRunner{}, nil, nil, nil)
 	if _, ok := s.Get("nope"); ok {
 		t.Error("Get(unknown) found a job")
 	}

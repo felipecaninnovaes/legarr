@@ -114,7 +114,7 @@ func newApp(configDir string, static fs.FS, log *slog.Logger) (*app, error) {
 		Languages:  cfg.SourceLanguages,
 		Batch:      translation.BatchOptions{Size: tr.BatchSize, RetryDelay: retryDelay},
 	}
-	svc := translation.NewService(runner, cfg.MediaRoots, log)
+	svc := translation.NewService(runner, nil, cfg.MediaRoots, log)
 	log.Info("translations enabled",
 		"media_roots", cfg.MediaRoots, "source_languages", cfg.SourceLanguages,
 		"base_url", tr.BaseURL, "model", tr.Model, "batch_size", tr.BatchSize)

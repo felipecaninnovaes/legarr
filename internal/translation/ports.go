@@ -22,3 +22,9 @@ type Prober interface {
 	// Extract returns the track in its original format (SRT or ASS).
 	Extract(ctx context.Context, video string, track Track) ([]byte, error)
 }
+
+// Rescanner asks the Sonarr or Radarr instance that sent a webhook to
+// rescan a series or movie, so it picks up the new subtitle.
+type Rescanner interface {
+	Rescan(ctx context.Context, instance string, itemID int) error
+}

@@ -67,7 +67,7 @@ func newAPI(t *testing.T, r translation.JobRunner) api {
 			t.Fatal(err)
 		}
 	}
-	svc := translation.NewService(r, []string{media}, nil)
+	svc := translation.NewService(r, nil, []string{media}, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { svc.Run(ctx); close(done) }()

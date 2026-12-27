@@ -20,7 +20,7 @@ Um pacote novo, `internal/arr`, concentra o que é específico das *arr: o forma
 
 **Núcleo: origem e rescan (R9–R11, R13).**
 - `translation.Trigger{Instance, Event string; Kind TriggerKind ("series"|"movie"); ItemID int}` (ItemID 0 = ausente) e `translation.Rescan{Status RescanStatus ("pending"|"ok"|"failed"); Reason string}`. `Job` ganha `Trigger *Trigger` e `Rescan *Rescan`, ambos nil em jobs manuais (CA19).
-- Porta nova em `ports.go`: `Rescanner interface { Rescan(ctx context.Context, t Trigger) error }`. `NewService` ganha um `Rescanner` opcional (nil = nunca há rescan).
+- Porta nova em `ports.go`: `Rescanner interface { Rescan(ctx context.Context, instance string, itemID int) error }`, que `internal/arr` implementa sem importar o núcleo. `NewService` ganha um `Rescanner` opcional (nil = nunca há rescan).
 - `SubmitTriggered` compartilha a lógica de `Submit` (`service.go:61`). No caminho de dedup, se o job existente não tem `Trigger`, ele recebe o desta chamada (R13). Se já tem, nada muda: vale o primeiro.
 - Em `process` (`service.go:126`), depois do resultado: se `done` e `Trigger != nil`, o job fica com `Rescan{pending}` e o worker chama o `Rescanner` **no próprio worker**. `ItemID == 0` vira `failed/missing_id` sem chamada. Erro vira `failed` com o texto do erro e um `slog.Warn`. O job continua `done` em qualquer caso (R10). `FinishedAt` marca o fim da tradução; o rescan não o altera.
 - O rescan roda no worker, e não numa goroutine à parte, porque o timeout de 30 s do adapter limita a espera (casos de borda: "sem prender o worker além disso") e assim não sobra goroutine solta no shutdown.

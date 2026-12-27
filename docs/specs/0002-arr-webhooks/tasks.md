@@ -26,7 +26,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `client_test.go::TestRescan` (CA16: corpo e `X-Api-Key` para Sonarr e Radarr; CA18: `500` e timeout curto; CA21: `401` ecoando a chave → erro sem a chave; `Rescanners` com instância desconhecida → erro)
   - Verificar: `just test internal/arr`
 
-- [ ] **T5** — Núcleo: `Trigger`, porta `Rescanner`, `SubmitTriggered` e rescan no worker
+- [x] **T5** — Núcleo: `Trigger`, porta `Rescanner`, `SubmitTriggered` e rescan no worker
   - Requisitos: R9, R10, R11 (núcleo), R13
   - Arquivos: `internal/translation/{ports.go,service.go,service_test.go,fakes_test.go}`
   - Teste: `service_test.go::TestRescanAfterDone` (CA16: uma chamada com o `Trigger`; `Rescan.Status` `pending` → `ok`), `TestNoRescan` (CA17: `skipped`/`failed`; CA19: job manual sem `Trigger`/`Rescan`), `TestRescanFailureKeepsDone` (CA18: erro → `done` + `failed`, aviso no log; `ItemID` 0 → `missing_id` sem chamada), `TestTriggerAdoptsManualJob` (CA20)
@@ -52,4 +52,5 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 
 ## Notas de desvio
 <!-- T#: o que mudou em relação ao plano e por quê -->
+- T4/T5: a porta é `Rescanner.Rescan(ctx, instance string, itemID int)`, e não `Rescan(ctx, Trigger)`, para `internal/arr` não depender do núcleo. Os testes do rescan ficaram em `rescan_test.go`, e não em `service_test.go`. `NewService` ganhou o parâmetro `rescan` (nil = sem rescan).
 - T1: o ajuste do R5/CA10 (*import complete*) foi feito na própria etapa de `/plan`, com aprovação do usuário, e sai no mesmo commit do plano.
