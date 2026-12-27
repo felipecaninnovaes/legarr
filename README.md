@@ -4,7 +4,7 @@ Legendas **pt-BR** para a sua biblioteca do **Sonarr** e do **Radarr**, mesmo qu
 
 Muitos lançamentos, principalmente de anime, não têm legenda em português, e ferramentas como o [Bazarr](https://github.com/morpheus65535/bazarr) não encontram nada para baixar. O legarr verifica se o vídeo já tem legenda pt-BR. Se não tiver, ele **traduz uma legenda que o arquivo já tem** (por exemplo, a faixa em inglês embutida no MKV) com um provedor de tradução plugável, que pode ser um LLM local via Ollama ou qualquer API compatível com OpenAI. A interface web segue o visual das *arr.
 
-> **Status:** em desenvolvimento inicial. Já existe o núcleo de tradução por arquivo, disparado pela API HTTP. A integração com Sonarr/Radarr e a UI ainda não existem.
+> **Status:** em desenvolvimento inicial. Já existem o núcleo de tradução por arquivo, disparado pela API HTTP ou pelo webhook do Sonarr/Radarr, e a imagem Docker. A UI ainda não existe.
 
 ## Instalação com Docker
 
