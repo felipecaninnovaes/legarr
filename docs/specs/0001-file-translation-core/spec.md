@@ -3,7 +3,7 @@
 - **Status:** aprovada
 - **Autor:** Felipe Canin Novaes
 - **Data:** 2026-12-27
-- **ADRs relacionados:** [0003](../../adr/0003-go-react-single-binary-stack.md)
+- **ADRs relacionados:** [0003](../../adr/0003-go-react-single-binary-stack.md), [0004](../../adr/0004-config-file-yaml.md)
 
 ## Contexto e problema
 Muitos lançamentos, principalmente de anime, não têm legenda em português. Ferramentas como o Bazarr só **procuram** legendas prontas em provedores e não encontram nada. Esses arquivos, porém, quase sempre já trazem uma legenda em outro idioma (em geral inglês), embutida no MKV ou ao lado do vídeo.
@@ -127,3 +127,4 @@ Cada critério vira pelo menos um teste. "Tradutor falso" é uma implementação
 | Data | Mudança | Motivo |
 |---|---|---|
 | 2026-12-27 | Criação e aprovação | — |
+| 2026-12-27 | Link para o ADR 0004 nos metadados | ADR da biblioteca YAML e do formato do `config.yaml`, criado no `/plan` |
