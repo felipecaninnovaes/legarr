@@ -18,7 +18,7 @@ Esta spec liga o legarr ao **Connect → Webhook** do Sonarr e do Radarr. Cada i
 
 ## Fora de escopo
 - Varredura da biblioteca existente (episódios e filmes importados antes do webhook) e consulta periódica à API das *arr.
-- Eventos além de importação e upgrade: Grab, Rename, Delete, Health, `ImportComplete` etc. são aceitos e ignorados.
+- Eventos além de importação e upgrade: Grab, Rename, Delete, Health, *import complete* (R5) etc. são aceitos e ignorados.
 - Agrupar rescans (ex.: um só por season pack).
 - Sobrescrever a `.pt-BR` de um release antigo num upgrade (continua `output_exists`).
 - Autenticação das demais rotas da API (`/api/translations`); fica para a spec de autenticação.
@@ -34,7 +34,7 @@ Esta spec liga o legarr ao **Connect → Webhook** do Sonarr e do Radarr. Cada i
 | R2 | `POST /api/webhooks/{name}` deve exigir Basic auth em que a **senha** é o `webhook_token` da instância (o usuário é ignorado), comparada em tempo constante. Instância inexistente, instância sem `webhook_token`, credencial ausente ou errada: todos respondem `401` com o mesmo corpo, sem criar job e sem revelar qual foi o motivo. | obrigatório |
 | R3 | O webhook deve exigir `Content-Type: application/json` (senão `415`) e aceitar corpo de até 1 MiB (senão `400`). JSON malformado responde `400`. | obrigatório |
 | R4 | Pelo campo `eventType`: `Test` responde `200` sem criar job; `Download` (importação, inclusive com `isUpgrade: true`) cria o job; qualquer outro valor responde `200` com `{"status": "ignored"}` sem criar job. | obrigatório |
-| R5 | O caminho do vídeo vem do arquivo importado no payload: `episodeFile` para instâncias `sonarr` e `movieFile` para `radarr`. Se o objeto esperado faltar ou não trouxer caminho (ex.: payload de Radarr enviado a uma instância `sonarr`), a resposta é `400` sem criar job. | obrigatório |
+| R5 | O caminho do vídeo vem do arquivo importado no payload: `episodeFile` para instâncias `sonarr` e `movieFile` para `radarr`. Um `Download` do Sonarr sem `episodeFile` mas com a lista `episodeFiles` é o evento *On Import Complete* do Sonarr v4, que usa o mesmo `eventType`. Ele responde `200` com `{"status": "ignored"}` sem criar job, porque os arquivos já chegam pelos `Download` de cada arquivo. Se o objeto esperado faltar ou não trouxer caminho (ex.: payload de Radarr enviado a uma instância `sonarr`), a resposta é `400` sem criar job. | obrigatório |
 | R6 | Antes da validação, o caminho passa pelos `path_mappings` da instância: vale o `from` mais longo que for prefixo do caminho **em fronteira de diretório** (`/data/tv` casa com `/data/tv/x.mkv`, mas não com `/data/tv2/x.mkv`) e é trocado pelo `to`. Sem mapeamento que case, o caminho segue como veio. | obrigatório |
 | R7 | O caminho mapeado passa pela mesma validação e deduplicação da 0001 (R12, R13): fora de `media_roots`, inexistente, diretório ou extensão desconhecida responde `400`; vídeo com job `queued`/`running` responde `200` com o job existente; caso contrário, `202` com o job, no mesmo formato de `POST /api/translations`. | obrigatório |
 | R8 | Enquanto o legarr não estiver configurado (R15 da 0001), o webhook autenticado responde `503` com a lista do que falta. | obrigatório |
@@ -61,7 +61,7 @@ Cada critério vira pelo menos um teste. "*arr falsa" é um servidor `httptest` 
 - **CA7 (R4, R5)** — Dado um payload `Download` do Sonarr cujo `episodeFile` aponta para um episódio existente, então `202` com `status: queued` e `path` igual ao arquivo do episódio.
 - **CA8 (R4, R5)** — Dado um payload `Download` do Radarr com `isUpgrade: true` numa instância `radarr`, então `202` com o job do filme.
 - **CA9 (R4)** — Dado `eventType: Grab` (ou `Rename`, `EpisodeFileDelete`, `Health`), então `200` com `{"status": "ignored"}` e nenhum job.
-- **CA10 (R5)** — Dado um payload `Download` de Radarr numa instância `sonarr`, ou um `Download` sem caminho do arquivo, então `400` e nenhum job.
+- **CA10 (R5)** — Dado um payload `Download` de Radarr numa instância `sonarr`, ou um `Download` sem caminho do arquivo, então `400` e nenhum job. Dado um `Download` do Sonarr com `episodeFiles` e sem `episodeFile`, então `200` com `{"status": "ignored"}` e nenhum job.
 
 **Caminhos (R6, R7)**
 - **CA11 (R6)** — Dados os mapeamentos `/data → /mnt` e `/data/tv → /tv`, quando chega `/data/tv/Show/S01E01.mkv`, então o job usa `/tv/Show/S01E01.mkv` (prefixo mais longo). Quando chega `/data/tv2/x.mkv`, então vira `/mnt/tv2/x.mkv`, e não `/tv2/x.mkv`.
@@ -103,12 +103,13 @@ Cada critério vira pelo menos um teste. "*arr falsa" é um servidor `httptest` 
 - **Desempenho:** o webhook responde depois de validar e enfileirar, sem esperar a tradução. O rescan roda depois do job, sem bloquear a resposta do webhook.
 
 ## Questões em aberto
-- [ ] Ao fazer upgrade, a *arr apaga a `.pt-BR` do release antigo quando ela já foi registrada como *extra file* (graças ao rescan)? Se apagar, o novo arquivo é traduzido normalmente. Confirmar no `/plan` lendo o código ou a documentação do Sonarr/Radarr.
-- [ ] O Sonarr v4 tem o evento `ImportComplete` (pacote inteiro importado). Ele substitui ou complementa os `Download` por episódio? Se complementar, ignorá-lo (R4) não perde nada. Confirmar no `/plan`.
-- [ ] Instâncias só no arquivo: estende o ADR 0004 (que lista uma variável de ambiente para cada chave) ou pede um ADR novo? Decidir no `/plan`.
+- [x] Ao fazer upgrade, a *arr apaga a `.pt-BR` do release antigo quando ela já foi registrada como *extra file* (graças ao rescan)? Se apagar, o novo arquivo é traduzido normalmente. **Resposta ([plano](plan.md)):** sim. O `ExtraFileService` manda à lixeira os *extra files* registrados do arquivo removido, também no upgrade.
+- [x] O Sonarr v4 tem o evento `ImportComplete` (pacote inteiro importado). Ele substitui ou complementa os `Download` por episódio? Se complementar, ignorá-lo (R4) não perde nada. **Resposta ([plano](plan.md)):** não há `eventType` próprio. O evento chega como `Download` com `episodeFiles`, e o R5 passa a ignorá-lo. Se ele substitui os eventos por arquivo ou sai junto com eles, o teste manual confirma.
+- [x] Instâncias só no arquivo: estende o ADR 0004 (que lista uma variável de ambiente para cada chave) ou pede um ADR novo? Decidir no `/plan`. **Resposta:** ADR novo, o 0005.
 - [ ] Quando vier a spec de autenticação geral (API key para `/api/*`), o webhook mantém o token próprio por instância ou passa a aceitar também a API key global? Proposta: manter o token por instância.
 
 ## Histórico de mudanças
 | Data | Mudança | Motivo |
 |---|---|---|
 | 2026-12-27 | Criação e aprovação | — |
+| 2026-12-27 | R5 e CA10: `Download` do Sonarr com `episodeFiles` (*import complete*) responde `200 ignored`, e não `400`. Questões em aberto respondidas. | No código do Sonarr, o *On Import Complete* usa `eventType: Download`, então pela regra antiga ele responderia `400` e o webhook apareceria como falho no Sonarr. |
