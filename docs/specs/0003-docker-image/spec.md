@@ -1,6 +1,6 @@
 # 0003 — Imagem Docker publicada no GHCR
 
-- **Status:** aprovada <!-- rascunho | aprovada | implementada | abandonada -->
+- **Status:** implementada <!-- rascunho | aprovada | implementada | abandonada -->
 - **Autor:** Felipe Canin Novaes
 - **Data:** 2026-12-27
 - **ADRs relacionados:** [0003](../../adr/0003-go-react-single-binary-stack.md), [0004](../../adr/0004-config-file-yaml.md)
@@ -93,3 +93,4 @@ Cada critério vira pelo menos um teste (Go para o subcomando; smoke test do CI 
 | Data | Mudança | Motivo |
 |---|---|---|
 | 2026-12-27 | Criação e aprovação | Entrevista `/spec` |
+| 2026-12-27 | Status → implementada | PR #5 mergeado; `edge`/`sha-6e4dfda` e a release `v0.1.0` publicadas no GHCR, com CA10 e CA11 conferidos |

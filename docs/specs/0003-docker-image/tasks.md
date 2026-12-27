@@ -44,7 +44,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: nenhum novo (docs)
   - Verificar: `just check`
 
-- [ ] **Pós-merge** (não é commit, mas fecha a spec): CA10 (`edge`/`sha-*` e labels com `docker buildx imagetools inspect`; `version=edge` no log), CA11 (`gh attestation verify` e SBOM), e na primeira tag `v0.1.0` as tags `0.1.0`/`0.1`/`latest`. O resultado vai para o PR e o `Status` da spec passa para `implementada`.
+- [x] **Pós-merge** (não é commit, mas fecha a spec): CA10 (`edge`/`sha-*` e labels com `docker buildx imagetools inspect`; `version=edge` no log), CA11 (`gh attestation verify` e SBOM), e na primeira tag `v0.1.0` as tags `0.1.0`/`0.1`/`latest`. O resultado vai para o PR e o `Status` da spec passa para `implementada`.
 
 ## Notas de desvio
 <!-- T#: o que mudou em relação ao plano e por quê -->
