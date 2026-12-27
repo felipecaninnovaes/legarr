@@ -9,3 +9,4 @@ Decisões difíceis de reverter, com contexto e alternativas. Crie com `/adr`. M
 | [0003](0003-go-react-single-binary-stack.md) | Stack: Go + React em binário único, SQLite, Docker | aceito |
 | [0004](0004-config-file-yaml.md) | Configuração em `config.yaml` lida com `goccy/go-yaml` | aceito |
 | [0005](0005-arr-instances-in-config-file.md) | Instâncias do Sonarr/Radarr só no `config.yaml`, com token de webhook por instância | aceito |
+| [0006](0006-docker-image-distribution.md) | Imagem Docker no GHCR: tags, entrypoint com `PUID`/`PGID` e scan com Trivy | aceito |
