@@ -10,7 +10,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: nenhum novo (docs)
   - Verificar: `just check`
 
-- [ ] **T2** — `auth`: hash de senha e limite por IP
+- [x] **T2** — `auth`: hash de senha e limite por IP
   - Requisitos: R8, R12, R22
   - Arquivos: `internal/auth/{password.go,limiter.go}`, testes
   - Teste: `password_test.go::TestHash` (sal diferente, formato, 600 mil iterações, hash corrompido é erro); `limiter_test.go::TestLimiter` (CA15), `TestLimiterParallel`, `TestLimiterMemory`
