@@ -1,6 +1,6 @@
 # 0002 — Tradução automática por webhook do Sonarr/Radarr
 
-- **Status:** aprovada
+- **Status:** implementada
 - **Autor:** Felipe Canin Novaes
 - **Data:** 2026-12-27
 - **ADRs relacionados:** [0003](../../adr/0003-go-react-single-binary-stack.md), [0004](../../adr/0004-config-file-yaml.md)
@@ -114,3 +114,4 @@ Cada critério vira pelo menos um teste. "*arr falsa" é um servidor `httptest` 
 | 2026-12-27 | Criação e aprovação | — |
 | 2026-12-27 | R1: `webhook_token` com pelo menos 32 caracteres. R10/R11: `rescan.reason` traz só o código (`request_failed: timeout`, `request_failed: connection error`, `http_status: …`), e o erro completo fica no log. O rescan não segue redirects. | Revisão de segurança: a rota não tem rate limit; o erro de rede expunha o endereço interno da *arr num endpoint sem autenticação; um redirect para outro host levaria o `X-Api-Key`. |
 | 2026-12-27 | R5 e CA10: `Download` do Sonarr com `episodeFiles` (*import complete*) responde `200 ignored`, e não `400`. Questões em aberto respondidas. | No código do Sonarr, o *On Import Complete* usa `eventType: Download`, então pela regra antiga ele responderia `400` e o webhook apareceria como falho no Sonarr. |
+| 2026-12-28 | Status → implementada | PR #4 mergeado e publicado na release `v0.1.0`; o status não tinha sido atualizado na época |

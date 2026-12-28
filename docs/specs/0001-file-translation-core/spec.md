@@ -1,6 +1,6 @@
 # 0001 — Núcleo de tradução de legendas por arquivo
 
-- **Status:** aprovada
+- **Status:** implementada
 - **Autor:** Felipe Canin Novaes
 - **Data:** 2026-12-27
 - **ADRs relacionados:** [0003](../../adr/0003-go-react-single-binary-stack.md), [0004](../../adr/0004-config-file-yaml.md)
@@ -128,3 +128,4 @@ Cada critério vira pelo menos um teste. "Tradutor falso" é uma implementação
 |---|---|---|
 | 2026-12-27 | Criação e aprovação | — |
 | 2026-12-27 | Link para o ADR 0004 nos metadados | ADR da biblioteca YAML e do formato do `config.yaml`, criado no `/plan` |
+| 2026-12-28 | Status → implementada | PR #3 mergeado e publicado na release `v0.1.0`; o status não tinha sido atualizado na época |
