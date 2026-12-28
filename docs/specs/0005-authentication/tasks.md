@@ -16,7 +16,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `password_test.go::TestHash` (sal diferente, formato, 600 mil iterações, hash corrompido é erro); `limiter_test.go::TestLimiter` (CA15), `TestLimiterParallel`, `TestLimiterMemory`
   - Verificar: `just test internal/auth`
 
-- [ ] **T3** — `sqlite`: migração 0002 e porta `auth.Store`
+- [x] **T3** — `sqlite`: migração 0002 e porta `auth.Store`
   - Requisitos: R6, R9, R11, R14, R15, R16, R22, R23
   - Arquivos: `internal/auth/store.go` (porta e tipos), `internal/sqlite/{migrations/0002_auth.sql,auth.go,auth_test.go}`
   - Teste: `auth_test.go::TestMigrateFromJobs` (CA27), `TestOneAccount`, `TestSessionNeedsCurrentPassword`, `TestResetKeepsKeyAndJobs`

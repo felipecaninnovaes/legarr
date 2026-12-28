@@ -71,7 +71,7 @@ func TestOpenCreates(t *testing.T) {
 			t.Fatalf("stat = %v, %v; want mode 0600", info, err)
 		}
 		var version int
-		if err := s.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 1 {
+		if err := s.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 2 {
 			t.Errorf("user_version = %d, %v", version, err)
 		}
 		if err := s.Close(); err != nil {
