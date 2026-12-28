@@ -72,7 +72,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `usePolling.test.tsx` (CA29; resposta atrasada descartada; erro mantém os dados), `api.test.ts` (`503` com `missing`, resposta que não é JSON)
   - Verificar: `just test web/src/usePolling.test.tsx web/src/api.test.ts`
 
-- [ ] **T12** — Tela Fila
+- [x] **T12** — Tela Fila
   - Requisitos: R17, R21, R22
   - Arquivos: `web/src/activity/{QueuePage,JobTable,Pager,PageState}.tsx`, testes
   - Teste: `QueuePage.test.tsx` (CA24, CA30, paginação, nomes acessíveis)

@@ -6,9 +6,11 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { App } from "./App";
+import { fakeApi } from "./fakeApi";
 
 function open(path: string) {
   window.history.replaceState(null, "", path);
+  fakeApi(() => new Promise(() => {})); // the lists have their own tests
   render(<App />);
 }
 

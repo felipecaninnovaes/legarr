@@ -1,5 +1,94 @@
+import { useState } from "react";
+import { api, type Job } from "../api";
 import { Page } from "../layout/Page";
+import {
+  type Column,
+  DateTime,
+  fileName,
+  JobButton,
+  JobTable,
+  StatusLabel,
+  Video,
+} from "./JobTable";
+import { Pager } from "./Pager";
+import { PageState } from "./PageState";
+import styles from "./QueuePage.module.css";
+import { useAction } from "./useAction";
+import { useJobs } from "./useJobs";
 
 export function QueuePage() {
-  return <Page title="Fila">{null}</Page>;
+  const { data, error, refresh, setPage } = useJobs("active");
+  const { run, ...action } = useAction(refresh);
+  // A running job takes a moment to stop after it is canceled.
+  const [canceling, setCanceling] = useState<ReadonlySet<string>>(new Set());
+
+  const cancel = (job: Job) =>
+    run(async () => {
+      const { status } = await api.cancel(job.id);
+      if (status === "running") setCanceling((ids) => new Set(ids).add(job.id));
+      return undefined;
+    });
+
+  const columns: Column[] = [
+    { header: "Vídeo", cell: (job) => <Video job={job} /> },
+    {
+      header: "Estado",
+      cell: (job) => (
+        <StatusLabel
+          status={job.status}
+          text={canceling.has(job.id) ? "Cancelando…" : undefined}
+        />
+      ),
+    },
+    {
+      header: "Progresso",
+      cell: (job) => job.status === "running" && <Progress job={job} />,
+    },
+    { header: "Origem", cell: (job) => job.trigger?.instance ?? "Manual" },
+    { header: "Criado em", cell: (job) => <DateTime value={job.created_at} /> },
+    {
+      header: "Ações",
+      cell: (job) => (
+        <JobButton
+          job={job}
+          label="Cancelar"
+          onClick={() => cancel(job)}
+          disabled={canceling.has(job.id)}
+        />
+      ),
+    },
+  ];
+
+  return (
+    <Page title="Fila">
+      <PageState
+        data={data}
+        error={error}
+        action={action}
+        empty="Nenhuma tradução na fila."
+      >
+        <JobTable
+          caption="Fila de traduções"
+          jobs={data?.items ?? []}
+          columns={columns}
+        />
+        {data && <Pager data={data} onPage={setPage} />}
+      </PageState>
+    </Page>
+  );
+}
+
+function Progress({ job }: { job: Job }) {
+  const { translated_cues: done, total_cues: total } = job;
+  if (done === undefined || total === undefined) return "Preparando…";
+  return (
+    <div className={styles.progress}>
+      <progress
+        aria-label={`Progresso de ${fileName(job)}`}
+        value={done}
+        max={total}
+      />
+      <span title="falas traduzidas">{`${done}/${total}`}</span>
+    </div>
+  );
 }

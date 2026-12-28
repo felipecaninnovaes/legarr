@@ -1,0 +1,80 @@
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.caption {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.table th,
+.table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table th {
+  border-bottom-width: 2px;
+  white-space: nowrap;
+}
+
+.table tbody tr:hover {
+  background: var(--surface);
+}
+
+.video {
+  min-width: 220px;
+  overflow-wrap: anywhere;
+}
+
+.folder {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.date,
+.status {
+  white-space: nowrap;
+}
+
+.status::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.status[data-status="running"]::before {
+  background: var(--accent);
+}
+
+.status[data-status="done"]::before {
+  background: var(--success);
+}
+
+.status[data-status="skipped"]::before {
+  background: var(--warning);
+}
+
+.status[data-status="failed"]::before {
+  background: var(--danger);
+}
+
+.button {
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
+.button + .button {
+  margin-left: 6px;
+}

@@ -1,0 +1,31 @@
+.panel {
+  max-width: 640px;
+  padding: 4px 20px;
+  border-left: 3px solid var(--warning);
+  background: var(--surface);
+}
+
+.panel h2 {
+  font-size: 16px;
+}
+
+.warning,
+.error,
+.notice {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--warning);
+  background: var(--surface);
+}
+
+.error {
+  border-left-color: var(--danger);
+}
+
+.notice {
+  border-left-color: var(--success);
+}
+
+.muted {
+  color: var(--muted);
+}
