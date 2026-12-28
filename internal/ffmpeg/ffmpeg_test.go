@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/felipecaninnovaes/legarr/internal/translation"
 )
@@ -61,5 +62,15 @@ func TestMissingBinary(t *testing.T) {
 	_, err = p.Extract(context.Background(), "/media/a.mkv", translation.Track{Index: 2, Codec: "subrip"})
 	if !errors.Is(err, ErrNotInstalled) {
 		t.Errorf("Extract err = %v", err)
+	}
+}
+
+// A command that is still writing when the limit cuts it off dies of a broken
+// pipe. The error must be the cause, not that consequence.
+func TestRunTooLarge(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if _, err := run(ctx, "yes", 10); err == nil || !strings.Contains(err.Error(), "larger than 10 bytes") {
+		t.Errorf("err = %v, want size limit error", err)
 	}
 }

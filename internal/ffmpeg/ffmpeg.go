@@ -112,12 +112,14 @@ var errTooLarge = errors.New("output too large")
 // limitedBuffer fails writes past limit bytes (0 means no limit). The buffer
 // is not embedded: its ReadFrom would let io.Copy bypass Write.
 type limitedBuffer struct {
-	buf   bytes.Buffer
-	limit int64
+	buf      bytes.Buffer
+	limit    int64
+	exceeded bool
 }
 
 func (b *limitedBuffer) Write(p []byte) (int, error) {
 	if b.limit > 0 && int64(b.buf.Len()+len(p)) > b.limit {
+		b.exceeded = true
 		return 0, errTooLarge
 	}
 	return b.buf.Write(p)
@@ -131,7 +133,9 @@ func run(ctx context.Context, bin string, limit int64, args ...string) ([]byte, 
 	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // fixed binaries, arguments passed separately
 	cmd.Stdout, cmd.Stderr = stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		if errors.Is(err, errTooLarge) {
+		// Not errors.Is(err, errTooLarge): Run prefers the exit status, and
+		// a command that loses its reader usually fails.
+		if stdout.exceeded {
 			return nil, fmt.Errorf("%s output is larger than %d bytes", bin, limit)
 		}
 		if errors.Is(err, exec.ErrNotFound) {

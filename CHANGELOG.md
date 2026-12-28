@@ -22,6 +22,9 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 - O banco ganha tabelas novas na primeira subida. Faça um backup do `/config` antes de atualizar: para voltar a uma versão anterior, é preciso restaurá-lo.
 - O caminho do vídeo é validado de novo quando chega a vez do job. Se não valer mais, o job termina como `failed` (`invalid_path`).
 
+### Fixed
+- Uma legenda embutida grande demais termina com o motivo certo (limite de tamanho), e não com um erro genérico do `ffmpeg`.
+
 ### Security
 - Senha guardada com PBKDF2, sessões guardadas só como hash e limite de 5 senhas erradas por minuto por IP.
 - As chamadas que alteram dados em `/api/translations` respondem `403` a navegadores vindos de outra origem.
