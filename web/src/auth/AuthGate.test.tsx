@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { App } from "../App";
 import { fakeApi, page } from "../fakeApi";
 
@@ -45,7 +51,7 @@ describe("AuthGate", () => {
     const { calls } = server();
     open("/activity/history");
     await heading("Entrar");
-    expect(document.title).toBe("Entrar - legarr");
+    await waitFor(() => expect(document.title).toBe("Entrar - legarr"));
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(calls.map((c) => c.url)).toEqual(["/api/auth/status"]);
     type("Usuário", "ana");
@@ -152,5 +158,21 @@ describe("AuthGate", () => {
     expect(
       screen.getByRole("button", { name: "Tentar de novo" }),
     ).toBeInTheDocument();
+  });
+
+  it("an open login notices that the account was reset", async () => {
+    let reset = false;
+    fakeApi(({ url }) => {
+      if (url === "/api/auth/login")
+        return { status: 401, body: { error: "wrong username or password" } };
+      return { body: { state: reset ? "setup" : "login" } };
+    });
+    open("/");
+    await heading("Entrar");
+    reset = true;
+    type("Usuário", "ana");
+    type("Senha", "correct horse");
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    await heading("Criar a conta");
   });
 });

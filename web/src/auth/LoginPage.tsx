@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type AuthStatus, api } from "../api";
+import { ApiError, type AuthStatus, api } from "../api";
 import { Field, FormError } from "../layout/Field";
 import { useSubmit } from "../useSubmit";
 import { AuthPage } from "./AuthPage";
@@ -8,7 +8,15 @@ export function LoginPage({ onDone }: { onDone: (s: AuthStatus) => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const { submit, error, sending } = useSubmit(async () => {
-    onDone(await api.login(username, password));
+    try {
+      onDone(await api.login(username, password));
+    } catch (e) {
+      // After reset-auth there is no account, and no password is right.
+      if (!(e instanceof ApiError && e.status === 401)) throw e;
+      const status = await api.authStatus().catch(() => undefined);
+      if (status?.state !== "setup") throw e;
+      onDone(status);
+    }
     return undefined;
   });
   return (
