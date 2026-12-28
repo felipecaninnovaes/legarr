@@ -6,6 +6,18 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 
 <!-- Seções possíveis: Added, Changed, Deprecated, Removed, Fixed, Security -->
 
+### Added
+- A fila e o histórico sobrevivem a reinícios, atualizações e quedas. Os jobs ficam em `$LEGARR_CONFIG_DIR/legarr.db` (SQLite), criado na primeira subida; o `/config` precisa estar em disco local. Um job interrompido por três quedas termina como `failed` (`interrupted`).
+- `GET /api/translations?state=active|finished` lista a fila e o histórico, com paginação.
+- `POST /api/translations/{id}/cancel` cancela um job (novo status `canceled`), e `POST /api/translations/{id}/retry` repete um que falhou, foi pulado ou foi cancelado.
+- `DELETE /api/translations/{id}` remove um job terminado, e `DELETE /api/translations` limpa o histórico. Vídeos e legendas não são tocados.
+
+### Changed
+- O caminho do vídeo é validado de novo quando chega a vez do job. Se não valer mais, o job termina como `failed` (`invalid_path`).
+
+### Security
+- As chamadas que alteram dados em `/api/translations` respondem `403` a navegadores vindos de outra origem.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

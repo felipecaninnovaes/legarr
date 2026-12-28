@@ -8,7 +8,7 @@ O legarr roda self-hosted, normalmente num container ao lado do Sonarr e do Rada
 ```
 Sonarr / Radarr ──webhook / API──▶ legarr ──▶ ffprobe/ffmpeg (ler e extrair faixas)
                                      │   └──▶ provedor de tradução (LLM, API compatível com OpenAI)
-                                     └──▶ grava <video>.pt-BR.srt|ass ao lado do vídeo · config.yaml (/config) · SQLite (previsto)
+                                     └──▶ grava <video>.pt-BR.srt|ass ao lado do vídeo · config.yaml (/config) · legarr.db (/config)
 ```
 
 ## Componentes
@@ -16,7 +16,7 @@ Estilo hexagonal: o núcleo não importa adapters; adapters implementam portas d
 
 | Componente | Responsabilidade | Depende de |
 |---|---|---|
-| `internal/translation` (núcleo) | Decidir se falta pt-BR, escolher a legenda de origem, traduzir em lotes validados, gravar sem sobrescrever; fila em memória com 1 worker; pedir rescan depois de jobs de webhook | só portas (`Prober`, `Translator`, `Rescanner`) e `internal/subtitle` |
+| `internal/translation` (núcleo) | Decidir se falta pt-BR, escolher a legenda de origem, traduzir em lotes validados, gravar sem sobrescrever; fila com 1 worker, gravada na porta `Store` a cada mudança de estado; retomar, cancelar e repetir jobs; pedir rescan depois de jobs de webhook | só portas (`Prober`, `Translator`, `Rescanner`, `Store`) e `internal/subtitle` |
 | `internal/subtitle` | Parse e render de SRT e ASS/SSA; separa o texto das tags (marcadores `<N>`) e preserva tempos, cabeçalhos e estilos | stdlib |
 | `internal/httpapi` | API JSON em `/api/` e SPA (fallback para `index.html`); webhook das *arr com autenticação por instância | núcleo (interface `Translations`), `internal/arr` (payload e mapeamentos) |
 | `internal/arr` | Lê o webhook do Sonarr/Radarr, aplica os `path_mappings` e implementa a porta `Rescanner` (`POST /api/v3/command`) | stdlib, HTTP das *arr |
@@ -26,10 +26,10 @@ Estilo hexagonal: o núcleo não importa adapters; adapters implementam portas d
 | `cmd/legarr` | Carrega a configuração, liga adapters e núcleo, inicia o worker; `legarr healthcheck` consulta `GET /api/health` em `LEGARR_ADDR` (usado pelo `HEALTHCHECK` da imagem) | todos |
 | `web/` | UI React; o build vai para `web/dist`, embutido via `go:embed` | API |
 | porta `MediaLibrary` *(prevista)* | Listar séries e filmes (varredura da biblioteca) | adapters Sonarr e Radarr |
-| porta `Store` *(prevista)* | Jobs, histórico e configuração | adapter SQLite |
+| `internal/sqlite` | Implementa a porta `Store` em `$LEGARR_CONFIG_DIR/legarr.db`: abertura com trava exclusiva, migrações e consultas. Só ele conhece o driver e o SQL ([ADR 0008](adr/0008-sqlite-driver-and-migrations.md)) | `modernc.org/sqlite` |
 
 ## Fluxos principais
-**Tradução de um vídeo (`POST /api/translations`):** `httpapi` → `Service.Submit` valida o caminho (resolve symlinks, exige estar em `media_roots`, ser um arquivo regular e ter extensão de vídeo) e deduplica jobs em andamento → fila FIFO em memória → `Runner.Run`:
+**Tradução de um vídeo (`POST /api/translations`):** `httpapi` → `Service.Submit` valida o caminho (resolve symlinks, exige estar em `media_roots`, ser um arquivo regular e ter extensão de vídeo) e deduplica jobs em andamento → grava o job no banco → fila FIFO → valida o caminho de novo → `Runner.Run`:
 1. lista as legendas externas `<base>.<tags>.<srt|ass|ssa>` e as faixas embutidas (`Prober.Tracks`);
 2. se já houver português (pt, por, pob, pt-BR; não conta pt-PT, forced, imagem nem arquivo vazio) → `skipped`;
 3. escolhe a origem pela ordem de `source_languages` (completa > forced/signs, comum > SDH, externa > embutida);
@@ -37,7 +37,16 @@ Estilo hexagonal: o núcleo não importa adapters; adapters implementam portas d
 5. traduz em lotes (`batch_size`), com as 5 traduções anteriores como contexto; cada resposta precisa ter exatamente um texto por ID, senão há nova tentativa (até 3);
 6. grava `<base>.pt-BR.<srt|ass>` em temporário oculto (`.legarr-*.tmp`) + hard link, que nunca sobrescreve um arquivo existente.
 
-O progresso (`translated_cues`/`total_cues`) e o resultado ficam em `GET /api/translations/{id}`. Sem persistência: os jobs se perdem ao reiniciar.
+O progresso (`translated_cues`/`total_cues`) e o resultado ficam em `GET /api/translations/{id}`.
+
+**Persistência e retomada:** os jobs ativos ficam em memória e são espelhados no banco a cada mudança de estado; os terminados ficam só no banco. O progresso não é gravado a cada lote. Um `202` só sai depois da gravação.
+- **Encerramento limpo:** o job em andamento volta a `queued`, à frente da fila. O worker sempre para antes de o banco fechar.
+- **Queda:** um job encontrado como `running` recomeça do início; na 3ª interrupção, termina `failed` (`interrupted`).
+- **Rescan `pending`:** é pedido de novo na subida, antes do primeiro job.
+- **Falha ao gravar um resultado:** vai para o log, o job continua visível em memória e a gravação é tentada de novo antes do próximo job e no encerramento.
+- **Subida:** a porta TCP é aberta antes de ler a fila, para uma porta ocupada não contar como interrupção. Banco danificado, de versão mais nova ou em uso por outro processo impede a subida, sem alterar o arquivo.
+
+**Listagem e ações:** `GET /api/translations?state=active|finished`, `POST /api/translations/{id}/cancel`, `POST /api/translations/{id}/retry` e `DELETE /api/translations[/{id}]`. Cancelar o job em andamento encerra o contexto da execução; se a legenda já estiver no lugar, vale `done`. As rotas que alteram `/api/translations` recusam navegadores de outra origem com `403` (`http.CrossOriginProtection`); o webhook fica de fora, pois tem token.
 
 **Vídeo importado/atualizado (webhook do Sonarr/Radarr):** `POST /api/webhooks/{name}` → `httpapi` confere o Basic auth (senha = `webhook_token`, comparação em tempo constante; qualquer falha é o mesmo `401`) → `503` se não configurado → `arr.ParseWebhook` (só `eventType: Download` com `episodeFile`/`movieFile` vira job; `Test` e os demais eventos respondem `200`, inclusive o *import complete* do Sonarr v4, que também usa `Download`) → `arr.MapPath` (prefixo mais longo em fronteira de diretório) → `Service.SubmitTriggered`, com a mesma validação e deduplicação do fluxo manual. Um job manual em andamento para o mesmo vídeo adota a origem do webhook. Quando o job termina `done`, o próprio worker chama a porta `Rescanner` (`RescanSeries`/`RescanMovie`, timeout de 30 s, sem nova tentativa). Falha no rescan fica em `rescan.reason` e no log, e o job continua `done`. O rescan registra a `.pt-BR` como *extra file* na *arr, e é por isso que, num upgrade, a *arr manda a legenda antiga para a lixeira e o arquivo novo é traduzido.
 

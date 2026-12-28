@@ -67,13 +67,16 @@ got="$(docker run --rm -e TZ=America/Sao_Paulo --entrypoint date "$image" +%z)"
 [ "$got" = "-0300" ] || fail "TZ=America/Sao_Paulo gave offset $got"
 pass "TZ"
 
-# CA5: defaults. Healthy, /api/health answers, config.yaml is 1000:1000 0600.
+# CA5: defaults. Healthy, /api/health answers, config.yaml and
+# legarr.db (spec 0004, R1) are 1000:1000 0600.
 start defaults
 wait_healthy defaults
 docker exec "$prefix-defaults" wget -qO- http://127.0.0.1:6868/api/health >/dev/null || fail "GET /api/health"
-got="$(owner defaults /config/config.yaml)"
-[ "$got" = "1000:1000 600" ] || fail "defaults: config.yaml is $got, want 1000:1000 600"
-pass "defaults: healthy, /api/health, config.yaml owner and mode"
+for file in config.yaml legarr.db; do
+	got="$(owner defaults "/config/$file")"
+	[ "$got" = "1000:1000 600" ] || fail "defaults: $file is $got, want 1000:1000 600"
+done
+pass "defaults: healthy, /api/health, config.yaml and legarr.db owner and mode"
 
 # R11: the startup log carries the version.
 if [ -n "$expected_version" ]; then
@@ -95,8 +98,10 @@ wait_healthy ids
 docker exec "$prefix-ids" awk '/^Uid:/ {u=$2} /^Gid:/ {g=$2} END {print u ":" g}' /proc/1/status |
 	grep -qx "1234:4321" || fail "PUID/PGID: PID 1 does not run as 1234:4321"
 docker exec "$prefix-ids" cat /proc/1/comm | grep -qx legarr || fail "PUID/PGID: PID 1 is not legarr"
-got="$(owner ids /config/config.yaml)"
-[ "$got" = "1234:4321 600" ] || fail "PUID/PGID: config.yaml is $got, want 1234:4321 600"
+for file in config.yaml legarr.db; do
+	got="$(owner ids "/config/$file")"
+	[ "$got" = "1234:4321 600" ] || fail "PUID/PGID: $file is $got, want 1234:4321 600"
+done
 pass "PUID/PGID 1234:4321"
 
 # CA7: invalid PUID/PGID stop the container before legarr starts.

@@ -4,7 +4,9 @@ Legendas **pt-BR** para a sua biblioteca do **Sonarr** e do **Radarr**, mesmo qu
 
 Muitos lançamentos, principalmente de anime, não têm legenda em português, e ferramentas como o [Bazarr](https://github.com/morpheus65535/bazarr) não encontram nada para baixar. O legarr verifica se o vídeo já tem legenda pt-BR. Se não tiver, ele **traduz uma legenda que o arquivo já tem** (por exemplo, a faixa em inglês embutida no MKV) com um provedor de tradução plugável, que pode ser um LLM local via Ollama ou qualquer API compatível com OpenAI. A interface web segue o visual das *arr.
 
-> **Status:** em desenvolvimento inicial. Já existem o núcleo de tradução por arquivo, disparado pela API HTTP ou pelo webhook do Sonarr/Radarr, e a imagem Docker. A UI ainda não existe.
+> **Status:** em desenvolvimento inicial. Já existem o núcleo de tradução por arquivo, disparado pela API HTTP ou pelo webhook do Sonarr/Radarr, a fila e o histórico persistentes e a imagem Docker. A UI ainda não existe.
+
+> **Segurança:** a API ainda não tem autenticação. Qualquer pessoa na rede local pode ver os caminhos dos vídeos, pedir e cancelar traduções e limpar o histórico. Não exponha a porta à internet.
 
 ## Instalação com Docker
 
@@ -63,7 +65,29 @@ curl -s localhost:6868/api/translations/3f9c…
 # → {"status": "done", "output": "/tv/Show/Season 01/Show S01E01.pt-BR.srt", "source": {"language": "eng", "kind": "embedded", "track": 2}, ...}
 ```
 
-O caminho precisa estar dentro de `media_roots`. Os jobs terminam como `done`, `skipped` (por exemplo, `already_has_portuguese`, `no_source` ou `output_exists`) ou `failed`, e o campo `reason` traz o motivo. O legarr nunca altera o vídeo nem legendas existentes: ele só cria `<vídeo>.pt-BR.srt|ass`. A fila fica em memória e se perde ao reiniciar.
+O caminho precisa estar dentro de `media_roots`. Os jobs terminam como `done`, `skipped` (por exemplo, `already_has_portuguese`, `no_source` ou `output_exists`), `failed` (por exemplo, `invalid_path` ou `interrupted`) ou `canceled`, e o campo `reason` traz o motivo quando há um. O legarr nunca altera o vídeo nem legendas existentes: ele só cria `<vídeo>.pt-BR.srt|ass`.
+
+### Fila e histórico
+
+| Chamada | Faz |
+|---|---|
+| `GET /api/translations?state=active` | o job em andamento e a fila, em ordem de execução |
+| `GET /api/translations?state=finished&page=1&page_size=50` | o histórico, do mais recente ao mais antigo (`page_size` até 200) |
+| `POST /api/translations/{id}/cancel` | cancela um job da fila (`200`) ou em andamento (`202`) |
+| `POST /api/translations/{id}/retry` | cria um job novo a partir de um `failed`, `skipped` ou `canceled` |
+| `DELETE /api/translations/{id}` | remove um job terminado do histórico |
+| `DELETE /api/translations` | limpa o histórico |
+
+Apagar jobs nunca apaga vídeos nem legendas. As chamadas que alteram dados respondem `403` a navegadores vindos de outra origem; `curl` e scripts funcionam normalmente. Com um proxy reverso, preserve o cabeçalho `Host` original, porque em HTTP puro a origem é comparada com ele.
+
+### Banco de dados e backup
+
+Os jobs ficam em `$LEGARR_CONFIG_DIR/legarr.db` (SQLite) e sobrevivem a reinícios. O job em andamento recomeça do início; se o legarr cair três vezes durante o mesmo job, ele termina como `failed` (`interrupted`). O histórico fica guardado até você limpá-lo.
+
+- **`/config` precisa ficar em disco local.** As travas do SQLite não são confiáveis em NFS e SMB. A mídia pode ficar na rede.
+- **Um só legarr por `/config`.** Um segundo processo no mesmo banco não sobe.
+- **Backup:** pare o legarr e copie o `/config`. Com ele rodando, a cópia do banco pode sair inconsistente.
+- **Banco danificado ou de uma versão mais nova:** o legarr não sobe, e o log cita o arquivo e a causa. Ele nunca apaga nem recria o banco: restaure um backup ou mova o arquivo para começar sem histórico.
 
 ### Teste manual com Ollama
 

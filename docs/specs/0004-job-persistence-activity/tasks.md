@@ -52,7 +52,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `actions_test.go::TestCrossOrigin` (CA22: todas as rotas que alteram dados; sem cabeçalhos passa; webhook não é afetado)
   - Verificar: `just test internal/httpapi`
 
-- [ ] **T9** — Documentação e smoke test do PR 1
+- [x] **T9** — Documentação e smoke test do PR 1
   - Requisitos: R1 (imagem) e definição de pronto
   - Arquivos: `README.md`, `CHANGELOG.md`, `docs/architecture.md`, `docker/smoke-test.sh`
   - Teste: smoke test confere dono e modo `0600` do `legarr.db`
