@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -114,7 +115,7 @@ func (s *Service) Setup(ctx context.Context, username, password string) (token s
 	} else if found {
 		return "", ErrAccountExists
 	}
-	if err := errors.Join(validUsername(username), validPassword(password)); err != nil {
+	if err := cmp.Or(validUsername(username), validPassword(password)); err != nil {
 		return "", err
 	}
 	hash, err := s.hash(ctx, password)
@@ -241,7 +242,7 @@ func (s *Service) ChangeAccount(ctx context.Context, ip netip.Addr, token, curre
 	if c.Password != nil {
 		invalid = append(invalid, validPassword(*c.Password))
 	}
-	if err := errors.Join(invalid...); err != nil {
+	if err := cmp.Or(invalid...); err != nil {
 		return err
 	}
 	old, err := s.verify(ctx, ip, "account change failed", nil, current)

@@ -23,6 +23,50 @@ type Options struct {
 	// AllowedHosts are the public names legarr is reached by, usually
 	// through a reverse proxy. IP addresses and local names always work.
 	AllowedHosts []string
+	// Auth decides who may call the API. Without it, only what needs no
+	// credential answers.
+	Auth Auth
+}
+
+// access is the credential a route needs. The zero value is the strictest,
+// so a route that forgets to choose is protected.
+type access int
+
+const (
+	accessSession access = iota
+	accessPublic
+)
+
+type route struct {
+	pattern string
+	access  access
+	handler http.HandlerFunc
+}
+
+// apiRoutes are the routes that browsers and scripts call.
+func apiRoutes(t translationsHandler, a authHandler) []route {
+	routes := []route{
+		{"GET /api/translations", accessPublic, t.list},
+		{"POST /api/translations", accessPublic, t.create},
+		{"DELETE /api/translations", accessPublic, t.clear},
+		{"GET /api/translations/{id}", accessPublic, t.get},
+		{"DELETE /api/translations/{id}", accessPublic, t.remove},
+		{"POST /api/translations/{id}/cancel", accessPublic, t.cancel},
+		{"POST /api/translations/{id}/retry", accessPublic, t.retry},
+	}
+	if a.auth == nil {
+		return routes
+	}
+	return append(routes,
+		route{"GET /api/auth/status", accessPublic, a.status},
+		route{"POST /api/auth/setup", accessPublic, a.setup},
+		route{"POST /api/auth/login", accessPublic, a.login},
+		route{"POST /api/auth/logout", accessSession, a.logout},
+		route{"POST /api/auth/logout-all", accessSession, a.logoutAll},
+		route{"PUT /api/auth/account", accessSession, a.changeAccount},
+		route{"GET /api/auth/api-key", accessSession, a.apiKey},
+		route{"POST /api/auth/api-key/renew", accessSession, a.renewAPIKey},
+	)
 }
 
 // NewHandler returns the root handler: JSON API under /api/ and the SPA for
@@ -32,23 +76,16 @@ func NewHandler(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	t := translationsHandler{svc: o.Translations, missing: o.Missing}
-	// legarr has no login yet, so a page on another site could make the
-	// browser of someone on the local network call these routes (R15).
+	a := authHandler{auth: o.Auth}
+	// The session cookie is SameSite, but that lets other ports and names of
+	// the same site through, and login needs no cookie at all.
 	sameOrigin := http.NewCrossOriginProtection()
 	sameOrigin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusForbidden, "cross-origin request rejected")
 	}))
-	for pattern, handler := range map[string]http.HandlerFunc{
-		"GET /api/translations":              t.list,
-		"POST /api/translations":             t.create,
-		"DELETE /api/translations":           t.clear,
-		"GET /api/translations/{id}":         t.get,
-		"DELETE /api/translations/{id}":      t.remove,
-		"POST /api/translations/{id}/cancel": t.cancel,
-		"POST /api/translations/{id}/retry":  t.retry,
-	} {
+	for _, rt := range apiRoutes(t, a) {
 		// sameOrigin lets GET through; requireKnownHost checks it too.
-		mux.Handle(pattern, requireKnownHost(o.AllowedHosts, sameOrigin.Handler(handler)))
+		mux.Handle(rt.pattern, requireKnownHost(o.AllowedHosts, sameOrigin.Handler(a.require(rt.access, rt.handler))))
 	}
 	mux.HandleFunc("POST /api/webhooks/{name}", newWebhooksHandler(t, o.Instances).receive)
 	mux.HandleFunc("/api/", http.NotFound)
@@ -73,6 +110,7 @@ func handleHealth(w http.ResponseWriter, _ *http.Request) {
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store") // private data, or about to change
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
