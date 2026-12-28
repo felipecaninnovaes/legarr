@@ -84,7 +84,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `TranslateDialog.test.tsx` (CA28)
   - Verificar: `just test web/src/activity/TranslateDialog.test.tsx`
 
-- [ ] **T14** — Tela Histórico
+- [x] **T14** — Tela Histórico
   - Requisitos: R18, R21, R22
   - Arquivos: `web/src/activity/{HistoryPage.tsx,ConfirmDialog.tsx,reasons.ts}`, testes
   - Teste: `HistoryPage.test.tsx` (CA26, CA27, CA30, página além do fim volta à última), `reasons.test.ts` (CA25)
