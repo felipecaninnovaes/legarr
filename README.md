@@ -57,6 +57,8 @@ Na primeira subida, o legarr cria `$LEGARR_CONFIG_DIR/config.yaml` (padrão `/co
 
 No primeiro acesso, a UI pede um usuário e uma senha (de 8 a 128 caracteres). Existe uma única conta. O legarr só aceita criá-la a partir da rede local: um IP privado, de loopback ou link-local. O Tailscale (`100.64.0.0/10`) não conta; use o IP da rede local nessa hora.
 
+> **Docker:** em algumas instalações (Docker rootless, ou acesso por IPv6 a um container que só tem IPv4), uma conexão de fora chega com o IP do gateway do Docker e parece local. Não conte só com essa checagem: crie a conta com a porta ainda fechada para a internet.
+
 - **Sessão:** dura 30 dias sem uso. **Sair**, no menu, encerra a atual.
 - **Configurações → Segurança:** troca o usuário e a senha, mostra e renova a API key e encerra todas as sessões.
 - **Senha errada:** após 5 erros em 1 minuto, o IP espera até a janela passar.
@@ -68,6 +70,8 @@ No primeiro acesso, a UI pede um usuário e uma senha (de 8 a 128 caracteres). E
 ```bash
 docker exec legarr legarr reset-auth && docker restart legarr
 ```
+
+**Se o legarr estiver exposto à internet, feche o acesso externo antes** e só reabra depois de criar a conta nova, porque o reset reabre o primeiro acesso.
 
 Fora do Docker, rode `legarr reset-auth` com o mesmo `LEGARR_CONFIG_DIR` e reinicie o legarr. Na subida seguinte, a conta e as sessões são apagadas e a UI volta ao primeiro acesso. A fila, o histórico e a API key continuam.
 

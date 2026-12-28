@@ -96,3 +96,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T9 e T10: um commit só, porque o `AuthGate` importa as duas telas.
 - T11 e T12: um commit só, porque as três partes formam a tela Segurança.
 - T14: conferido em um Chromium real, por HTTP no IP da rede (teclado, cópia da chave, tela estreita). Gerenciador de senhas e proxy HTTPS reais ficaram sem conferência manual.
+- Revisão: um `401` em `GET /api/auth/status` (proxy com login próprio) não reconsulta mais o estado, e o login aberto percebe o `reset-auth`. O limite por `/64` em IPv6 fica para a spec de proxies confiáveis, porque muda o R12.
