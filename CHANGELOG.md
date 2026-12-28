@@ -7,6 +7,8 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 <!-- Seções possíveis: Added, Changed, Deprecated, Removed, Fixed, Security -->
 
 ### Added
+- `legarr reset-auth` recupera o acesso: apaga a conta e as sessões na próxima subida, sem perder a fila, o histórico nem a API key.
+- Cada falha de login gera uma linha estável no log, com o IP, que serve ao fail2ban.
 - Primeira tela da UI web, **Atividade**, no visual das *arr: a Fila, com o progresso do job em andamento, e o Histórico, com o motivo de cada falha ou job pulado. Dá para traduzir um vídeo pelo caminho, cancelar, tentar novamente, remover e limpar o histórico.
 - A fila e o histórico sobrevivem a reinícios, atualizações e quedas. Os jobs ficam em `$LEGARR_CONFIG_DIR/legarr.db` (SQLite), criado na primeira subida; o `/config` precisa estar em disco local. Um job interrompido por três quedas termina como `failed` (`interrupted`).
 - `GET /api/translations?state=active|finished` lista a fila e o histórico, com paginação.
@@ -14,9 +16,11 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 - `DELETE /api/translations/{id}` remove um job terminado, e `DELETE /api/translations` limpa o histórico. Vídeos e legendas não são tocados.
 
 ### Changed
+- O banco ganha tabelas novas na primeira subida. Faça um backup do `/config` antes de atualizar: para voltar a uma versão anterior, é preciso restaurá-lo.
 - O caminho do vídeo é validado de novo quando chega a vez do job. Se não valer mais, o job termina como `failed` (`invalid_path`).
 
 ### Security
+- Senha guardada com PBKDF2, sessões guardadas só como hash e limite de 5 senhas erradas por minuto por IP.
 - As chamadas que alteram dados em `/api/translations` respondem `403` a navegadores vindos de outra origem.
 - `/api/translations` responde `403` quando é acessado por um nome público desconhecido (proteção contra DNS rebinding). **Se você acessa o legarr por um domínio próprio, defina `LEGARR_ALLOWED_HOSTS`.** IPs e nomes locais continuam funcionando.
 - O legarr não pode mais ser exibido em um iframe, contra clickjacking.
