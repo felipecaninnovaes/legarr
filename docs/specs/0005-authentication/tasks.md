@@ -34,7 +34,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `auth_test.go::TestSetup` (CA6, CA7), `TestAuthOrigin` (CA5), `TestCookie` (CA13), `TestLoginFailureLog` (CA16), `TestLoginLimit` (CA15, com `X-Forwarded-For`), `TestKeyCannotManageAccount` (CA19), `TestAuthInvalidBody`; `clientip_test.go::TestLocalClient` (CA8)
   - Verificar: `just test internal/httpapi`
 
-- [ ] **T6** — `main`: montar a autenticação, avisar sem conta e `legarr reset-auth`
+- [x] **T6** — `main`: montar a autenticação, avisar sem conta e `legarr reset-auth`
   - Requisitos: R7, R9, R21, R22
   - Arquivos: `internal/auth/reset.go`, `cmd/legarr/{main.go,resetauth.go,auth_test.go}`
   - Teste: `TestNoAccountWarning` (CA10), `TestSessionSurvivesRestart` (CA12), `TestResetAuth` (CA24, CA25: servidor rodando, segundo reinício, repetido, sem conta), `TestResetAuthWithoutPermission`, `TestResetRequestNotRemoved`, `TestAuthSecretsNeverLeak` (CA26)

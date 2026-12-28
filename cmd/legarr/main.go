@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/felipecaninnovaes/legarr/internal/arr"
+	"github.com/felipecaninnovaes/legarr/internal/auth"
 	"github.com/felipecaninnovaes/legarr/internal/config"
 	"github.com/felipecaninnovaes/legarr/internal/ffmpeg"
 	"github.com/felipecaninnovaes/legarr/internal/httpapi"
@@ -37,8 +39,13 @@ const defaultAddr = ":6868"
 var version = "dev"
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
-		os.Exit(healthcheck(context.Background(), os.Getenv("LEGARR_ADDR"), os.Stderr))
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "healthcheck":
+			os.Exit(healthcheck(context.Background(), os.Getenv("LEGARR_ADDR"), os.Stderr))
+		case "reset-auth":
+			os.Exit(resetAuth(config.Dir(), os.Stdout, os.Stderr))
+		}
 	}
 	if err := run(); err != nil {
 		slog.Error("legarr stopped", "err", err)
@@ -134,12 +141,17 @@ func newApp(ctx context.Context, configDir string, static fs.FS, log *slog.Logge
 	if err != nil {
 		return nil, err
 	}
+	account, err := openAuth(ctx, configDir, store, log)
+	if err != nil {
+		_ = store.Close()
+		return nil, err
+	}
 	hosts := strings.FieldsFunc(os.Getenv("LEGARR_ALLOWED_HOSTS"), func(r rune) bool { return r == ',' || r == ' ' })
 	instances, rescanners := arrInstances(cfg.Instances)
 	if missing := cfg.Missing(); len(missing) > 0 {
 		log.Warn("legarr is not configured; translations are disabled", "missing", missing, "path", path)
 		return &app{
-			handler: httpapi.NewHandler(httpapi.Options{Static: static, AllowedHosts: hosts, Missing: missing, Instances: instances}),
+			handler: httpapi.NewHandler(httpapi.Options{Static: static, AllowedHosts: hosts, Auth: account, Missing: missing, Instances: instances}),
 			store:   store,
 		}, nil
 	}
@@ -164,10 +176,29 @@ func newApp(ctx context.Context, configDir string, static fs.FS, log *slog.Logge
 		"media_roots", cfg.MediaRoots, "source_languages", cfg.SourceLanguages,
 		"base_url", tr.BaseURL, "model", tr.Model, "batch_size", tr.BatchSize, "instances", names)
 	return &app{
-		handler: httpapi.NewHandler(httpapi.Options{Static: static, AllowedHosts: hosts, Translations: svc, Instances: instances}),
+		handler: httpapi.NewHandler(httpapi.Options{Static: static, AllowedHosts: hosts, Auth: account, Translations: svc, Instances: instances}),
 		service: svc,
 		store:   store,
 	}, nil
+}
+
+// openAuth applies a pending `legarr reset-auth` and returns the account
+// service.
+func openAuth(ctx context.Context, configDir string, store *sqlite.Store, log *slog.Logger) (*auth.Service, error) {
+	reset, err := auth.ApplyReset(ctx, configDir, store)
+	if err != nil {
+		return nil, fmt.Errorf("reset-auth: %w", err)
+	}
+	if reset {
+		log.Info("the account and its sessions were deleted by reset-auth")
+	}
+	svc := auth.New(store, log)
+	if _, found, err := svc.Username(ctx); err != nil {
+		return nil, err
+	} else if !found {
+		log.Warn("legarr has no account yet: open it in a browser on the local network and create one")
+	}
+	return svc, nil
 }
 
 // arrInstances splits each configured instance into what the webhook route
