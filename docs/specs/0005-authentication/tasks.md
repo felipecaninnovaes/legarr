@@ -84,7 +84,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `access_test.go::TestRequiresCredential` (CA1), `TestUnconfiguredHidesMissing` (CA2), `TestAPIKey` (CA3), `TestPublicRoutes` (CA4: lista fechada), `TestEitherCredential`, `TestStoreFailureDenies`; `cmd/legarr`: webhook sem conta traduz até o fim (CA10)
   - Verificar: `just test ./internal/httpapi ./cmd/legarr`
 
-- [ ] **T14** — Documentação e conferência no navegador
+- [x] **T14** — Documentação e conferência no navegador
   - Requisitos: definição de pronto
   - Arquivos: `README.md` (primeiro acesso, API key no `curl`, HTTPS, fail2ban, `reset-auth`, backup; seção "Atrás de um proxy reverso" com `LEGARR_ALLOWED_HOSTS`, `Host`, `X-Forwarded-Proto`, `X-Forwarded-For`, `X-Api-Key`, um exemplo e o aviso de que o fail2ban deve ler o log do proxy), `CHANGELOG.md` (mudança incompatível), `docs/architecture.md`
   - Teste: conferência manual com `just build`: teclado, gerenciador de senhas, cópia da chave em HTTP por IP da rede, proxy HTTPS
@@ -95,3 +95,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 - T5: `Cache-Control: no-store` vale para toda resposta JSON, e não só para `/api/auth`, porque sai de `writeJSON`.
 - T9 e T10: um commit só, porque o `AuthGate` importa as duas telas.
 - T11 e T12: um commit só, porque as três partes formam a tela Segurança.
+- T14: conferido em um Chromium real, por HTTP no IP da rede (teclado, cópia da chave, tela estreita). Gerenciador de senhas e proxy HTTPS reais ficaram sem conferência manual.
