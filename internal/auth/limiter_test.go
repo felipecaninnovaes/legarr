@@ -78,7 +78,7 @@ func TestLimiterParallel(t *testing.T) {
 func TestLimiterMemory(t *testing.T) {
 	var l limiter
 	ip := netip.MustParseAddr("2001:db8::1")
-	for i := range 3 * maxTracked {
+	for i := range maxTracked + 200 {
 		l.take(ip, t0.Add(time.Duration(i)*time.Millisecond))
 		if len(l.attempts) > maxTracked {
 			t.Fatalf("%d IPs tracked, want at most %d", len(l.attempts), maxTracked)

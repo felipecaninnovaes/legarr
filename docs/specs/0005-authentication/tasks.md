@@ -22,7 +22,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `auth_test.go::TestMigrateFromJobs` (CA27), `TestOneAccount`, `TestSessionNeedsCurrentPassword`, `TestResetKeepsKeyAndJobs`
   - Verificar: `just test internal/sqlite`
 
-- [ ] **T4** — `auth.Service`: criar conta, entrar, sair, trocar conta e API key
+- [x] **T4** — `auth.Service`: criar conta, entrar, sair, trocar conta e API key
   - Requisitos: R4, R6, R8, R9, R11, R12, R14, R15, R16
   - Arquivos: `internal/auth/{service.go,service_test.go}`
   - Teste: `TestSetupInvalid` (CA7), `TestSetupRace` (CA9), `TestLoginSameCost` (CA11), `TestSessionExpiry` (CA12), `TestLogout` (CA14), `TestLoginLimit` (CA15), `TestChangeAccount` (CA17), `TestChangeDuringLogin`, `TestRenewKey` (CA18), `TestStoreFailure`
