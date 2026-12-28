@@ -6,3 +6,6 @@ Uma pasta por mudança: `NNNN-slug/` com `spec.md` (o quê/por quê), `plan.md` 
 |---|---|---|
 | [0001](0001-file-translation-core/spec.md) | Núcleo de tradução de legendas por arquivo | aprovada |
 | [0002](0002-arr-webhooks/spec.md) | Tradução automática por webhook do Sonarr/Radarr | aprovada |
+| [0003](0003-docker-image/spec.md) | Imagem Docker publicada no GHCR | implementada |
+| [0004](0004-job-persistence-activity/spec.md) | Persistência de jobs e tela de Atividade | implementada |
+| [0005](0005-authentication/spec.md) | Autenticação da UI e da API | implementada |
