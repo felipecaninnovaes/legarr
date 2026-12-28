@@ -67,7 +67,7 @@ func newWebhookAPI(t *testing.T, r translation.JobRunner, rs translation.Rescann
 		{Name: "notoken", Type: arr.Sonarr},
 	}
 	return webhookAPI{
-		handler: NewHandler(Options{AllowedHosts: testHosts, Static: testFS, Translations: svc, Instances: instances}),
+		handler: loggedIn(t, Options{AllowedHosts: testHosts, Static: testFS, Translations: svc, Instances: instances}),
 		media:   a.media,
 		svc:     svc,
 	}
@@ -275,7 +275,7 @@ func TestWebhookDedup(t *testing.T) {
 
 // CA15: an unconfigured legarr answers authenticated webhooks with 503.
 func TestWebhookUnconfigured(t *testing.T) {
-	h := NewHandler(Options{
+	h := loggedIn(t, Options{
 		AllowedHosts: testHosts,
 		Static:       testFS,
 		Missing:      []string{"translator.model"},

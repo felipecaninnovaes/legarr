@@ -34,6 +34,7 @@ type access int
 
 const (
 	accessSession access = iota
+	accessSessionOrKey
 	accessPublic
 )
 
@@ -46,13 +47,13 @@ type route struct {
 // apiRoutes are the routes that browsers and scripts call.
 func apiRoutes(t translationsHandler, a authHandler) []route {
 	routes := []route{
-		{"GET /api/translations", accessPublic, t.list},
-		{"POST /api/translations", accessPublic, t.create},
-		{"DELETE /api/translations", accessPublic, t.clear},
-		{"GET /api/translations/{id}", accessPublic, t.get},
-		{"DELETE /api/translations/{id}", accessPublic, t.remove},
-		{"POST /api/translations/{id}/cancel", accessPublic, t.cancel},
-		{"POST /api/translations/{id}/retry", accessPublic, t.retry},
+		{"GET /api/translations", accessSessionOrKey, t.list},
+		{"POST /api/translations", accessSessionOrKey, t.create},
+		{"DELETE /api/translations", accessSessionOrKey, t.clear},
+		{"GET /api/translations/{id}", accessSessionOrKey, t.get},
+		{"DELETE /api/translations/{id}", accessSessionOrKey, t.remove},
+		{"POST /api/translations/{id}/cancel", accessSessionOrKey, t.cancel},
+		{"POST /api/translations/{id}/retry", accessSessionOrKey, t.retry},
 	}
 	if a.auth == nil {
 		return routes
@@ -83,12 +84,13 @@ func NewHandler(o Options) http.Handler {
 	sameOrigin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusForbidden, "cross-origin request rejected")
 	}))
-	for _, rt := range apiRoutes(t, a) {
+	// Anything else under /api/ is protected too, so that a mistake in a
+	// pattern does not open a route.
+	for _, rt := range append(apiRoutes(t, a), route{pattern: "/api/", handler: http.NotFound}) {
 		// sameOrigin lets GET through; requireKnownHost checks it too.
 		mux.Handle(rt.pattern, requireKnownHost(o.AllowedHosts, sameOrigin.Handler(a.require(rt.access, rt.handler))))
 	}
 	mux.HandleFunc("POST /api/webhooks/{name}", newWebhooksHandler(t, o.Instances).receive)
-	mux.HandleFunc("/api/", http.NotFound)
 	mux.Handle("/", spaHandler(o.Static))
 	return denyFraming(mux)
 }

@@ -78,7 +78,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `ApiKey.test.tsx`, `Sessions.test.tsx` (CA23; cópia com e sem `navigator.clipboard`)
   - Verificar: `just test web/src/settings/ApiKey.test.tsx web/src/settings/Sessions.test.tsx`
 
-- [ ] **T13** — Exigir credencial em `/api/translations` e proteger `/api/` por padrão
+- [x] **T13** — Exigir credencial em `/api/translations` e proteger `/api/` por padrão
   - Requisitos: R1, R2, R15, R17
   - Arquivos: `internal/httpapi/{server.go,access_test.go}`, credencial nos testes atuais de `internal/httpapi` e `cmd/legarr`
   - Teste: `access_test.go::TestRequiresCredential` (CA1), `TestUnconfiguredHidesMissing` (CA2), `TestAPIKey` (CA3), `TestPublicRoutes` (CA4: lista fechada), `TestEitherCredential`, `TestStoreFailureDenies`; `cmd/legarr`: webhook sem conta traduz até o fim (CA10)

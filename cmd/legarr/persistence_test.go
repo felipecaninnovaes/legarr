@@ -128,8 +128,11 @@ func TestRestartKeepsJobs(t *testing.T) {
 		Rescan:  &translation.Rescan{Status: translation.RescanOK},
 	})
 	var bodies []string
-	for range 2 {
+	for i := range 2 {
 		a := startApp(t, dir)
+		if i == 0 {
+			createAccount(t, a)
+		}
 		stop := runApp(t, a)
 		code, body := request(t, a.handler, http.MethodGet, "/api/translations/webhook", "")
 		if code != http.StatusOK {
