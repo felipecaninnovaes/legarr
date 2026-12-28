@@ -19,6 +19,9 @@ import (
 // FileName is the database file inside the configuration directory.
 const FileName = "legarr.db"
 
+// headerSize is the length of the header every SQLite database starts with.
+const headerSize = 100
+
 //go:embed migrations/*.sql
 var embedded embed.FS
 
@@ -52,8 +55,16 @@ func open(ctx context.Context, path string, migrations fs.FS) (*Store, error) {
 	if err != nil {
 		return fail(err)
 	}
-	if err := f.Close(); err != nil {
+	info, err := f.Stat()
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		return fail(err)
+	}
+	// SQLite takes a file of one byte for an empty one and overwrites it.
+	if size := info.Size(); size > 0 && size < headerSize {
+		return fail(fmt.Errorf("file is not a database: it has only %d bytes", size))
 	}
 
 	dsn := url.URL{Scheme: "file", Path: abs, RawQuery: url.Values{"_pragma": {

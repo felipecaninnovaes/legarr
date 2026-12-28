@@ -106,6 +106,11 @@ func TestOpenRejects(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, "not a database"},
+		{"one byte", func(t *testing.T, path string) { // SQLite takes it for an empty file
+			if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}, "not a database"},
 		{"newer schema", func(t *testing.T, path string) {
 			rawExec(t, path, "CREATE TABLE future (x)", "PRAGMA user_version = 99")
 		}, "schema version 99"},
