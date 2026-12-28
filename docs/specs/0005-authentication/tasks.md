@@ -40,7 +40,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `TestNoAccountWarning` (CA10), `TestSessionSurvivesRestart` (CA12), `TestResetAuth` (CA24, CA25: servidor rodando, segundo reinício, repetido, sem conta), `TestResetAuthWithoutPermission`, `TestResetRequestNotRemoved`, `TestAuthSecretsNeverLeak` (CA26)
   - Verificar: `just test cmd/legarr`
 
-- [ ] **T7** — Smoke test da imagem e arquitetura do PR 1
+- [x] **T7** — Smoke test da imagem e arquitetura do PR 1
   - Requisitos: R2, R21
   - Arquivos: `docker/smoke-test.sh`, `docs/architecture.md`
   - Teste: smoke test cria a conta, roda `docker exec … legarr reset-auth` com `PUID=1234`, reinicia e confere `"state":"setup"` (CA25) e o healthcheck (CA4)

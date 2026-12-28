@@ -104,6 +104,32 @@ for file in config.yaml legarr.db; do
 done
 pass "PUID/PGID 1234:4321"
 
+# Spec 0005, CA25: reset-auth through docker exec (root) while legarr runs as
+# PUID. It applies on the next start, and only once.
+# api PATH [JSON]: GET, or POST with a body.
+api() {
+	docker exec "$prefix-ids" wget -qO- --header 'Content-Type: application/json' ${2:+--post-data "$2"} "http://127.0.0.1:6868$1"
+}
+want_state() {
+	local got
+	got="$(api /api/auth/status)" || fail "reset-auth: GET /api/auth/status"
+	grep -q "\"state\":\"$1\"" <<<"$got" || fail "reset-auth: state is $got, want $1"
+}
+account='{"username":"smoke","password":"smoke-test-only"}'
+want_state setup
+api /api/auth/setup "$account" >/dev/null || fail "reset-auth: create the account"
+want_state login
+docker exec "$prefix-ids" legarr reset-auth | grep -q "restart" || fail "reset-auth: no hint to restart"
+want_state login
+docker restart "$prefix-ids" >/dev/null
+wait_healthy ids
+want_state setup
+api /api/auth/setup "$account" >/dev/null || fail "reset-auth: create the account again"
+docker restart "$prefix-ids" >/dev/null
+wait_healthy ids
+want_state login
+pass "reset-auth with PUID 1234"
+
 # CA7: invalid PUID/PGID stop the container before legarr starts.
 for env in PUID=abc PGID=-1; do
 	if out="$(docker run --rm -e "$env" "$image" 2>&1)"; then
