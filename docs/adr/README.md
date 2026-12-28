@@ -12,3 +12,4 @@ Decisões difíceis de reverter, com contexto e alternativas. Crie com `/adr`. M
 | [0006](0006-docker-image-distribution.md) | Imagem Docker no GHCR: tags, entrypoint com `PUID`/`PGID` e scan com Trivy | aceito |
 | [0007](0007-linear-history-rebase-merge.md) | Histórico linear: merge por rebase, sem squash | aceito |
 | [0008](0008-sqlite-driver-and-migrations.md) | SQLite com `modernc.org/sqlite` e migrações próprias | aceito |
+| [0009](0009-credentials-and-sessions.md) | PBKDF2, sessões no banco, API key legível e recuperação por arquivo | aceito |
