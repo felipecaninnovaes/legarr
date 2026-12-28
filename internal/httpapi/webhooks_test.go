@@ -29,9 +29,9 @@ type countingService struct {
 	triggered atomic.Int32
 }
 
-func (c *countingService) SubmitTriggered(path string, t translation.Trigger) (translation.Job, bool, error) {
+func (c *countingService) SubmitTriggered(ctx context.Context, path string, t translation.Trigger) (translation.Job, bool, error) {
 	c.triggered.Add(1)
-	return c.Service.SubmitTriggered(path, t)
+	return c.Service.SubmitTriggered(ctx, path, t)
 }
 
 type webhookAPI struct {

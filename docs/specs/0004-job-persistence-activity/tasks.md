@@ -22,7 +22,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `store_test.go::TestRoundTrip` (CA2), `TestUnfinishedOrder`, `TestFinishedPages` (CA11, CA12), `TestDeleteOnlyFinished`, `TestFinishedUsesIndex`, `BenchmarkFinished50k`
   - Verificar: `just test internal/sqlite`
 
-- [ ] **T4** — `Service` grava e retoma os jobs; `main` abre o banco
+- [x] **T4** — `Service` grava e retoma os jobs; `main` abre o banco
   - Requisitos: R1, R2, R3, R5, R6, R7, R8
   - Arquivos: `internal/translation/{service.go,runner.go,fakes_test.go,persistence_test.go}`, `internal/httpapi/translations.go`, `cmd/legarr/{main.go,persistence_test.go}` e ajuste das chamadas nos testes atuais
   - Teste: `persistence_test.go::TestSubmitStoreFailure` (CA3), `TestResumeOrder` (CA4), `TestInterrupted` (CA6), `TestRevalidatesPath` (CA7), `TestPendingRescan` (CA8), `TestResultStoreFailure`; `httpapi`: `500` no POST e no webhook (CA3); `cmd/legarr`: `TestRestartKeepsJobs` (CA1, CA2), `TestInvalidDatabaseStops` (CA9), nenhum segredo no arquivo do banco

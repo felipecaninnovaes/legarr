@@ -54,19 +54,45 @@ func mediaDir(t *testing.T, names ...string) string {
 
 func startService(t *testing.T, r JobRunner, root string) *Service {
 	t.Helper()
-	s := NewService(r, nil, []string{root}, nil)
+	s := newService(t, &memStore{}, r, nil, root)
+	runService(t, s)
+	return s
+}
+
+func newService(t *testing.T, st Store, r JobRunner, rs Rescanner, root string) *Service {
+	t.Helper()
+	s, err := NewService(context.Background(), st, r, rs, []string{root}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// runService starts the worker and returns a function that shuts it down.
+func runService(t *testing.T, s *Service) (stop func()) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { s.Run(ctx); close(done) }()
-	t.Cleanup(func() { cancel(); <-done })
-	return s
+	stop = func() { cancel(); <-done }
+	t.Cleanup(stop)
+	return stop
+}
+
+func getJob(t *testing.T, s *Service, id string) (Job, bool) {
+	t.Helper()
+	j, found, err := s.Get(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return j, found
 }
 
 func waitFor(t *testing.T, s *Service, id string, ok func(Job) bool) Job {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		j, found := s.Get(id)
+		j, found := getJob(t, s, id)
 		if found && ok(j) {
 			return j
 		}
@@ -83,7 +109,7 @@ func TestSubmitAndRun(t *testing.T) {
 	dir := mediaDir(t, "a.mkv")
 	s := startService(t, &stubRunner{}, dir)
 
-	j, created, err := s.Submit(filepath.Join(dir, "a.mkv"))
+	j, created, err := s.Submit(context.Background(), filepath.Join(dir, "a.mkv"))
 	if err != nil || !created {
 		t.Fatalf("Submit = %+v, %v, %v", j, created, err)
 	}
@@ -98,14 +124,13 @@ func TestSubmitAndRun(t *testing.T) {
 
 func TestSubmitInvalidPathCreatesNoJob(t *testing.T) {
 	dir := mediaDir(t, "notes.txt")
-	s := startService(t, &stubRunner{}, dir)
-	if _, _, err := s.Submit(filepath.Join(dir, "notes.txt")); !errors.Is(err, ErrInvalidPath) {
+	st := &memStore{}
+	s := newService(t, st, &stubRunner{}, nil, dir)
+	if _, _, err := s.Submit(context.Background(), filepath.Join(dir, "notes.txt")); !errors.Is(err, ErrInvalidPath) {
 		t.Fatalf("err = %v", err)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if len(s.jobs) != 0 {
-		t.Errorf("jobs = %d, want 0", len(s.jobs))
+	if len(st.jobs) != 0 {
+		t.Errorf("jobs = %d, want 0", len(st.jobs))
 	}
 }
 
@@ -116,12 +141,12 @@ func TestDedup(t *testing.T) {
 	r := &stubRunner{release: make(chan struct{})}
 	s := startService(t, r, dir)
 
-	a, _, _ := s.Submit(filepath.Join(dir, "a.mkv"))
-	b, _, _ := s.Submit(filepath.Join(dir, "b.mkv")) // queued behind a
+	a, _, _ := s.Submit(context.Background(), filepath.Join(dir, "a.mkv"))
+	b, _, _ := s.Submit(context.Background(), filepath.Join(dir, "b.mkv")) // queued behind a
 	waitFor(t, s, a.ID, func(j Job) bool { return j.Status == StatusRunning })
 
 	for _, p := range []string{"a.mkv", "alias.mkv", "b.mkv"} {
-		j, created, err := s.Submit(filepath.Join(dir, p))
+		j, created, err := s.Submit(context.Background(), filepath.Join(dir, p))
 		want := a.ID
 		if p == "b.mkv" {
 			want = b.ID
@@ -133,7 +158,7 @@ func TestDedup(t *testing.T) {
 
 	close(r.release)
 	waitFor(t, s, b.ID, finished)
-	again, created, err := s.Submit(filepath.Join(dir, "a.mkv"))
+	again, created, err := s.Submit(context.Background(), filepath.Join(dir, "a.mkv"))
 	if err != nil || !created || again.ID == a.ID {
 		t.Errorf("Submit after done = %s, created=%v, %v; want a new job", again.ID, created, err)
 	}
@@ -147,7 +172,7 @@ func TestFIFOSingleWorker(t *testing.T) {
 	s := startService(t, r, dir)
 	var ids []string
 	for _, n := range names {
-		j, _, err := s.Submit(filepath.Join(dir, n))
+		j, _, err := s.Submit(context.Background(), filepath.Join(dir, n))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,8 +188,8 @@ func TestFIFOSingleWorker(t *testing.T) {
 }
 
 func TestGetUnknown(t *testing.T) {
-	s := NewService(&stubRunner{}, nil, nil, nil)
-	if _, ok := s.Get("nope"); ok {
+	s := newService(t, &memStore{}, &stubRunner{}, nil, "")
+	if _, ok := getJob(t, s, "nope"); ok {
 		t.Error("Get(unknown) found a job")
 	}
 }
@@ -189,7 +214,7 @@ func TestProgress(t *testing.T) {
 	r := &Runner{Prober: &fakeProber{}, Translator: tr, Languages: []string{"en"}, Batch: BatchOptions{Size: 50}}
 	s := startService(t, r, dir)
 
-	j, _, err := s.Submit(filepath.Join(dir, video))
+	j, _, err := s.Submit(context.Background(), filepath.Join(dir, video))
 	if err != nil {
 		t.Fatal(err)
 	}

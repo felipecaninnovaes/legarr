@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/felipecaninnovaes/legarr/internal/config"
+	"github.com/felipecaninnovaes/legarr/internal/sqlite"
 	"github.com/felipecaninnovaes/legarr/internal/translation"
 )
 
@@ -30,7 +31,7 @@ func (noTracks) Extract(context.Context, string, translation.Track) ([]byte, err
 	return nil, nil
 }
 
-func serve(t *testing.T, h http.Handler, method, target, body string) (int, string) {
+func request(t *testing.T, h http.Handler, method, target, body string) (int, string) {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
@@ -43,21 +44,25 @@ func serve(t *testing.T, h http.Handler, method, target, body string) (int, stri
 // translations answer 503 listing what is missing.
 func TestUnconfiguredStartup(t *testing.T) {
 	dir := t.TempDir()
-	a, err := newApp(dir, static, slog.New(slog.DiscardHandler))
+	a, err := newApp(context.Background(), dir, static, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Stat(filepath.Join(dir, config.FileName))
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("config.yaml: %v, %v", info, err)
+	defer func() { _ = a.close() }()
+	// CA1 of spec 0004: so does the database.
+	for _, name := range []string{config.FileName, sqlite.FileName} {
+		info, err := os.Stat(filepath.Join(dir, name))
+		if err != nil || info.Mode().Perm() != 0o600 {
+			t.Fatalf("%s: %v, %v", name, info, err)
+		}
 	}
 	if a.service != nil {
 		t.Error("service started while unconfigured")
 	}
-	if code, _ := serve(t, a.handler, http.MethodGet, "/api/health", ""); code != http.StatusOK {
+	if code, _ := request(t, a.handler, http.MethodGet, "/api/health", ""); code != http.StatusOK {
 		t.Errorf("health = %d", code)
 	}
-	code, body := serve(t, a.handler, http.MethodPost, "/api/translations", `{"path": "/m/a.mkv"}`)
+	code, body := request(t, a.handler, http.MethodPost, "/api/translations", `{"path": "/m/a.mkv"}`)
 	var resp struct{ Missing []string }
 	_ = json.Unmarshal([]byte(body), &resp)
 	if code != http.StatusServiceUnavailable || !slices.Equal(resp.Missing, []string{"translator.base_url", "translator.model", "media_roots"}) {
@@ -72,7 +77,7 @@ func TestInvalidConfigFails(t *testing.T) {
 	if err := os.WriteFile(path, []byte("translator:\n  model: m\n  batch_size: \"abc\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := newApp(dir, static, slog.New(slog.DiscardHandler))
+	_, err := newApp(context.Background(), dir, static, slog.New(slog.DiscardHandler))
 	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "[3:") {
 		t.Errorf("err = %v", err)
 	}
@@ -110,17 +115,14 @@ func TestSecretNeverLeaks(t *testing.T) {
 	defer swap(&newProber, func() translation.Prober { return noTracks{} })()
 	defer swap(&retryDelay, 0)()
 	var logs bytes.Buffer
-	a, err := newApp(dir, static, slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	a, err := newApp(context.Background(), dir, static, slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { a.service.Run(ctx); close(done) }()
-	defer func() { cancel(); <-done }()
+	stop := runApp(t, a)
 
 	var responses []string
-	code, body := serve(t, a.handler, http.MethodPost, "/api/translations", `{"path": "`+filepath.Join(media, "a.mkv")+`"}`)
+	code, body := request(t, a.handler, http.MethodPost, "/api/translations", `{"path": "`+filepath.Join(media, "a.mkv")+`"}`)
 	responses = append(responses, body)
 	var job struct{ ID, Status, Reason string }
 	if err := json.Unmarshal([]byte(body), &job); err != nil || code != http.StatusAccepted {
@@ -128,14 +130,15 @@ func TestSecretNeverLeaks(t *testing.T) {
 	}
 	for deadline := time.Now().Add(5 * time.Second); job.Status != "failed" && time.Now().Before(deadline); {
 		time.Sleep(5 * time.Millisecond)
-		_, body = serve(t, a.handler, http.MethodGet, "/api/translations/"+job.ID, "")
+		_, body = request(t, a.handler, http.MethodGet, "/api/translations/"+job.ID, "")
 		responses = append(responses, body)
 		_ = json.Unmarshal([]byte(body), &job)
 	}
 	if job.Status != "failed" || !strings.Contains(job.Reason, "401") {
 		t.Fatalf("job = %+v", job)
 	}
-	for _, out := range append(responses, logs.String()) {
+	stop()
+	for _, out := range append(responses, logs.String(), readDatabase(t, dir)) {
 		if strings.Contains(out, key) {
 			t.Errorf("key leaked: %s", out)
 		}
@@ -156,7 +159,7 @@ func TestInvalidInstanceStops(t *testing.T) {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := newApp(dir, static, slog.New(slog.DiscardHandler))
+	_, err := newApp(context.Background(), dir, static, slog.New(slog.DiscardHandler))
 	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "[3:") {
 		t.Errorf("err = %v", err)
 	}
@@ -203,14 +206,11 @@ func TestWebhookWiredSecretsNeverLeak(t *testing.T) {
 
 	defer swap(&newProber, func() translation.Prober { return noTracks{} })()
 	var logs bytes.Buffer
-	a, err := newApp(dir, static, slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	a, err := newApp(context.Background(), dir, static, slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { a.service.Run(ctx); close(done) }()
-	defer func() { cancel(); <-done }()
+	stop := runApp(t, a)
 
 	var responses []string
 	rec := httptest.NewRecorder()
@@ -228,7 +228,7 @@ func TestWebhookWiredSecretsNeverLeak(t *testing.T) {
 	}
 	for deadline := time.Now().Add(5 * time.Second); (job.Rescan == nil || job.Rescan.Status == "pending") && time.Now().Before(deadline); {
 		time.Sleep(5 * time.Millisecond)
-		_, body := serve(t, a.handler, http.MethodGet, "/api/translations/"+job.ID, "")
+		_, body := request(t, a.handler, http.MethodGet, "/api/translations/"+job.ID, "")
 		responses = append(responses, body)
 		_ = json.Unmarshal([]byte(body), &job)
 	}
@@ -241,7 +241,8 @@ func TestWebhookWiredSecretsNeverLeak(t *testing.T) {
 	if !strings.Contains(logs.String(), "rescan failed") {
 		t.Errorf("no rescan warning in logs:\n%s", logs.String())
 	}
-	for _, out := range append(responses, logs.String()) {
+	stop()
+	for _, out := range append(responses, logs.String(), readDatabase(t, dir)) {
 		if strings.Contains(out, apiKey) || strings.Contains(out, token) {
 			t.Errorf("secret leaked: %s", out)
 		}

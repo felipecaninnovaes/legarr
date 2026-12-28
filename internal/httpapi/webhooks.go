@@ -86,6 +86,6 @@ func (h webhooksHandler) receive(w http.ResponseWriter, r *http.Request) {
 		kind = translation.TriggerMovie
 	}
 	trigger := translation.Trigger{Instance: in.Name, Event: ev.Name, Kind: kind, ItemID: ev.ItemID}
-	job, created, err := h.translations.svc.SubmitTriggered(arr.MapPath(in.PathMappings, ev.Path), trigger)
+	job, created, err := h.translations.svc.SubmitTriggered(r.Context(), arr.MapPath(in.PathMappings, ev.Path), trigger)
 	writeSubmitted(w, job, created, err)
 }

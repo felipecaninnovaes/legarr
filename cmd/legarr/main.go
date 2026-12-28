@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -18,6 +19,7 @@ import (
 	"github.com/felipecaninnovaes/legarr/internal/ffmpeg"
 	"github.com/felipecaninnovaes/legarr/internal/httpapi"
 	"github.com/felipecaninnovaes/legarr/internal/openai"
+	"github.com/felipecaninnovaes/legarr/internal/sqlite"
 	"github.com/felipecaninnovaes/legarr/internal/translation"
 	"github.com/felipecaninnovaes/legarr/web"
 )
@@ -41,6 +43,7 @@ func main() {
 		slog.Error("legarr stopped", "err", err)
 		os.Exit(1)
 	}
+	slog.Info("legarr stopped")
 }
 
 func run() error {
@@ -49,32 +52,42 @@ func run() error {
 		addr = defaultAddr
 	}
 
-	a, err := newApp(config.Dir(), web.Dist(), slog.Default())
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return serve(ctx, addr, config.Dir(), web.Dist(), slog.Default())
+}
+
+// serve runs legarr until ctx is done or the server fails. Either way the
+// worker stops before the database closes, so a job cut short is saved.
+func serve(ctx context.Context, addr, configDir string, static fs.FS, log *slog.Logger) (err error) {
+	// The port comes first: if it is taken, no job starts only to be
+	// interrupted.
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
 		return err
 	}
-
-	srv := &http.Server{
-		Addr:              addr,
-		Handler:           a.handler,
-		ReadHeaderTimeout: 10 * time.Second,
+	a, err := newApp(context.WithoutCancel(ctx), configDir, static, log)
+	if err != nil {
+		_ = ln.Close()
+		return err
 	}
+	defer func() { err = errors.Join(err, a.close()) }()
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
+	workerCtx, stopWorker := context.WithCancel(ctx)
 	workerDone := make(chan struct{})
 	go func() {
 		defer close(workerDone)
 		if a.service != nil {
-			a.service.Run(ctx)
+			a.service.Run(workerCtx)
 		}
 	}()
+	defer func() { stopWorker(); <-workerDone }()
 
+	srv := &http.Server{Handler: a.handler, ReadHeaderTimeout: 10 * time.Second}
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("legarr listening", "addr", addr, "version", version)
-		errCh <- srv.ListenAndServe()
+		log.Info("legarr listening", "addr", addr, "version", version)
+		errCh <- srv.Serve(ln)
 	}()
 
 	select {
@@ -91,8 +104,6 @@ func run() error {
 	if err := <-errCh; !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
-	<-workerDone // the running job sees ctx canceled; its temp file is removed
-	slog.Info("legarr stopped")
 	return nil
 }
 
@@ -100,10 +111,16 @@ func run() error {
 type app struct {
 	handler http.Handler
 	service *translation.Service
+	store   *sqlite.Store
 }
 
-// newApp loads the configuration from configDir and wires the adapters.
-func newApp(configDir string, static fs.FS, log *slog.Logger) (*app, error) {
+// close releases the database; the service must have stopped.
+func (a *app) close() error { return a.store.Close() }
+
+// newApp loads the configuration from configDir, opens the database there
+// and wires the adapters. The database opens even while legarr is
+// unconfigured, so a problem with it shows on the first start.
+func newApp(ctx context.Context, configDir string, static fs.FS, log *slog.Logger) (*app, error) {
 	cfg, created, err := config.Load(configDir)
 	if err != nil {
 		return nil, err
@@ -112,10 +129,17 @@ func newApp(configDir string, static fs.FS, log *slog.Logger) (*app, error) {
 	if created {
 		log.Info("created default configuration", "path", path)
 	}
+	store, err := sqlite.Open(ctx, filepath.Join(configDir, sqlite.FileName))
+	if err != nil {
+		return nil, err
+	}
 	instances, rescanners := arrInstances(cfg.Instances)
 	if missing := cfg.Missing(); len(missing) > 0 {
 		log.Warn("legarr is not configured; translations are disabled", "missing", missing, "path", path)
-		return &app{handler: httpapi.NewHandler(httpapi.Options{Static: static, Missing: missing, Instances: instances})}, nil
+		return &app{
+			handler: httpapi.NewHandler(httpapi.Options{Static: static, Missing: missing, Instances: instances}),
+			store:   store,
+		}, nil
 	}
 
 	tr := cfg.Translator
@@ -125,7 +149,11 @@ func newApp(configDir string, static fs.FS, log *slog.Logger) (*app, error) {
 		Languages:  cfg.SourceLanguages,
 		Batch:      translation.BatchOptions{Size: tr.BatchSize, RetryDelay: retryDelay},
 	}
-	svc := translation.NewService(runner, rescanners, cfg.MediaRoots, log)
+	svc, err := translation.NewService(ctx, store, runner, rescanners, cfg.MediaRoots, log)
+	if err != nil {
+		_ = store.Close()
+		return nil, err
+	}
 	names := make([]string, len(instances))
 	for i, in := range instances {
 		names[i] = in.Name
@@ -136,6 +164,7 @@ func newApp(configDir string, static fs.FS, log *slog.Logger) (*app, error) {
 	return &app{
 		handler: httpapi.NewHandler(httpapi.Options{Static: static, Translations: svc, Instances: instances}),
 		service: svc,
+		store:   store,
 	}, nil
 }
 

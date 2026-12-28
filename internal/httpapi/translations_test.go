@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/felipecaninnovaes/legarr/internal/arr"
+	"github.com/felipecaninnovaes/legarr/internal/sqlite"
 	"github.com/felipecaninnovaes/legarr/internal/subtitle"
 	"github.com/felipecaninnovaes/legarr/internal/translation"
 )
@@ -78,6 +81,21 @@ func newAPI(t *testing.T, r translation.JobRunner) api {
 
 func newAPIWithRescanner(t *testing.T, r translation.JobRunner, rs translation.Rescanner) api {
 	t.Helper()
+	return newAPIWithStore(t, newStore(t), r, rs)
+}
+
+func newStore(t *testing.T) *sqlite.Store {
+	t.Helper()
+	st, err := sqlite.Open(context.Background(), filepath.Join(t.TempDir(), sqlite.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	return st
+}
+
+func newAPIWithStore(t *testing.T, st translation.Store, r translation.JobRunner, rs translation.Rescanner) api {
+	t.Helper()
 	media, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +105,10 @@ func newAPIWithRescanner(t *testing.T, r translation.JobRunner, rs translation.R
 			t.Fatal(err)
 		}
 	}
-	svc := translation.NewService(r, rs, []string{media}, nil)
+	svc, err := translation.NewService(context.Background(), st, r, rs, []string{media}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { svc.Run(ctx); close(done) }()
@@ -229,6 +250,40 @@ func TestDuplicateReturns200(t *testing.T) {
 	code2, second := a.do(t, http.MethodPost, "/api/translations", pathBody(video))
 	if code1 != http.StatusAccepted || code2 != http.StatusOK || first.ID != second.ID {
 		t.Errorf("POSTs = %d %s, %d %s", code1, first.ID, code2, second.ID)
+	}
+}
+
+// readOnlyStore refuses new jobs, as a full disk would.
+type readOnlyStore struct{ translation.Store }
+
+func (readOnlyStore) Insert(context.Context, translation.Job) error {
+	return errors.New("disk full at /config/legarr.db")
+}
+
+// CA3: a job that could not be saved is a 500, without internals, and never
+// runs.
+func TestStoreFailure(t *testing.T) {
+	st := newStore(t)
+	a := newAPIWithStore(t, readOnlyStore{st}, stubRunner{}, nil)
+	code, body := a.do(t, http.MethodPost, "/api/translations", pathBody(filepath.Join(a.media, "a.mkv")))
+	if code != http.StatusInternalServerError || body.Error == "" || strings.Contains(body.Error, "disk full") {
+		t.Errorf("POST = %d %+v", code, body)
+	}
+
+	a.handler = NewHandler(Options{Static: testFS, Translations: a.svc, Instances: []Instance{{
+		Name: "tv", Type: arr.Sonarr, Token: "tv-token", PathMappings: []arr.PathMapping{{From: "/data", To: a.media}},
+	}}})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/webhooks/tv", strings.NewReader(
+		`{"eventType":"Download","series":{"id":42},"episodeFile":{"path":"/data/a.mkv"}}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.SetBasicAuth("sonarr", "tv-token")
+	a.handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("webhook = %d %s", rec.Code, rec.Body)
+	}
+	if jobs, err := st.Unfinished(context.Background()); err != nil || len(jobs) != 0 {
+		t.Errorf("jobs = %+v, %v", jobs, err)
 	}
 }
 

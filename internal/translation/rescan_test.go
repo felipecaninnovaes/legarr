@@ -67,11 +67,11 @@ func (s *syncBuffer) String() string {
 func startRescanService(t *testing.T, r JobRunner, rs Rescanner, root string) (*Service, *syncBuffer) {
 	t.Helper()
 	logs := &syncBuffer{}
-	s := NewService(r, rs, []string{root}, slog.New(slog.NewTextHandler(logs, nil)))
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { s.Run(ctx); close(done) }()
-	t.Cleanup(func() { cancel(); <-done })
+	s, err := NewService(context.Background(), &memStore{}, r, rs, []string{root}, slog.New(slog.NewTextHandler(logs, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runService(t, s)
 	return s, logs
 }
 
@@ -85,7 +85,7 @@ func TestRescanAfterDone(t *testing.T) {
 	rs := newFakeRescanner(nil)
 	s, _ := startRescanService(t, &stubRunner{}, rs, dir)
 
-	j, created, err := s.SubmitTriggered(filepath.Join(dir, "a.mkv"), sonarrTrigger)
+	j, created, err := s.SubmitTriggered(context.Background(), filepath.Join(dir, "a.mkv"), sonarrTrigger)
 	if err != nil || !created {
 		t.Fatalf("SubmitTriggered = %+v, %v, %v", j, created, err)
 	}
@@ -120,13 +120,13 @@ func TestNoRescan(t *testing.T) {
 			s, _ := startRescanService(t, resultRunner{tt.res}, rs, dir)
 			var j Job
 			if tt.trigger != nil {
-				j, _, _ = s.SubmitTriggered(filepath.Join(dir, "a.mkv"), *tt.trigger)
+				j, _, _ = s.SubmitTriggered(context.Background(), filepath.Join(dir, "a.mkv"), *tt.trigger)
 			} else {
-				j, _, _ = s.Submit(filepath.Join(dir, "a.mkv"))
+				j, _, _ = s.Submit(context.Background(), filepath.Join(dir, "a.mkv"))
 			}
 			j = waitFor(t, s, j.ID, finished)
 			time.Sleep(20 * time.Millisecond) // a rescan would run right after
-			if j, _ = s.Get(j.ID); j.Rescan != nil {
+			if j, _ = getJob(t, s, j.ID); j.Rescan != nil {
 				t.Errorf("rescan = %+v, want none", j.Rescan)
 			}
 			if tt.trigger == nil && j.Trigger != nil {
@@ -156,7 +156,7 @@ func TestRescanFailureKeepsDone(t *testing.T) {
 			s, logs := startRescanService(t, &stubRunner{}, rs, dir)
 			trigger := sonarrTrigger
 			trigger.ItemID = tt.itemID
-			j, _, _ := s.SubmitTriggered(filepath.Join(dir, "a.mkv"), trigger)
+			j, _, _ := s.SubmitTriggered(context.Background(), filepath.Join(dir, "a.mkv"), trigger)
 			j = waitFor(t, s, j.ID, rescanned)
 			if j.Status != StatusDone || j.Rescan.Status != RescanFailed || j.Rescan.Reason != tt.wantReason {
 				t.Errorf("job = %+v, rescan = %+v", j, j.Rescan)
@@ -183,7 +183,7 @@ func TestRescanReasonAndLog(t *testing.T) {
 	dir := mediaDir(t, "a.mkv")
 	err := reasonError{reason: "request_failed: connection error", msg: `request_failed: Post "http://10.0.0.5:8989/api/v3/command": connection refused`}
 	s, logs := startRescanService(t, &stubRunner{}, newFakeRescanner(err), dir)
-	j, _, _ := s.SubmitTriggered(filepath.Join(dir, "a.mkv"), sonarrTrigger)
+	j, _, _ := s.SubmitTriggered(context.Background(), filepath.Join(dir, "a.mkv"), sonarrTrigger)
 	j = waitFor(t, s, j.ID, rescanned)
 	if j.Rescan.Reason != "request_failed: connection error" {
 		t.Errorf("reason = %q", j.Rescan.Reason)
@@ -211,12 +211,12 @@ func (b blockingRescanner) Rescan(ctx context.Context, _ string, _ int) error {
 func TestRescanSurvivesShutdown(t *testing.T) {
 	dir := mediaDir(t, "a.mkv")
 	rs := blockingRescanner{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan bool, 1)}
-	s := NewService(&stubRunner{}, rs, []string{dir}, nil)
+	s := newService(t, &memStore{}, &stubRunner{}, rs, dir)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { s.Run(ctx); close(done) }()
 
-	j, _, _ := s.SubmitTriggered(filepath.Join(dir, "a.mkv"), sonarrTrigger)
+	j, _, _ := s.SubmitTriggered(context.Background(), filepath.Join(dir, "a.mkv"), sonarrTrigger)
 	<-rs.started
 	cancel()
 	close(rs.release)
@@ -224,7 +224,7 @@ func TestRescanSurvivesShutdown(t *testing.T) {
 	if <-rs.canceled {
 		t.Error("rescan context was canceled at shutdown")
 	}
-	if j, _ = s.Get(j.ID); j.Rescan == nil || j.Rescan.Status != RescanOK {
+	if j, _ = getJob(t, s, j.ID); j.Rescan == nil || j.Rescan.Status != RescanOK {
 		t.Errorf("rescan = %+v", j.Rescan)
 	}
 }
@@ -237,15 +237,15 @@ func TestTriggerAdoptsManualJob(t *testing.T) {
 	s, _ := startRescanService(t, r, rs, dir)
 	video := filepath.Join(dir, "a.mkv")
 
-	manual, _, _ := s.Submit(video)
+	manual, _, _ := s.Submit(context.Background(), video)
 	waitFor(t, s, manual.ID, func(j Job) bool { return j.Status == StatusRunning })
-	j, created, err := s.SubmitTriggered(video, sonarrTrigger)
+	j, created, err := s.SubmitTriggered(context.Background(), video, sonarrTrigger)
 	if err != nil || created || j.ID != manual.ID || j.Trigger == nil || *j.Trigger != sonarrTrigger {
 		t.Fatalf("SubmitTriggered = %+v, %v, %v", j, created, err)
 	}
 	// The first trigger stays.
 	other := Trigger{Instance: "sonarr-anime", Event: "Download", Kind: TriggerSeries, ItemID: 7}
-	if j, _, _ = s.SubmitTriggered(video, other); *j.Trigger != sonarrTrigger {
+	if j, _, _ = s.SubmitTriggered(context.Background(), video, other); *j.Trigger != sonarrTrigger {
 		t.Errorf("trigger = %+v, want the first one", j.Trigger)
 	}
 	close(r.release)

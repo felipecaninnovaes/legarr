@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -18,9 +19,9 @@ const maxRequestBody = 4 << 10
 
 // Translations is the job service behind /api/translations.
 type Translations interface {
-	Submit(path string) (job translation.Job, created bool, err error)
-	SubmitTriggered(path string, t translation.Trigger) (job translation.Job, created bool, err error)
-	Get(id string) (translation.Job, bool)
+	Submit(ctx context.Context, path string) (job translation.Job, created bool, err error)
+	SubmitTriggered(ctx context.Context, path string, t translation.Trigger) (job translation.Job, created bool, err error)
+	Get(ctx context.Context, id string) (job translation.Job, found bool, err error)
 }
 
 type translationsHandler struct {
@@ -142,12 +143,12 @@ func (h translationsHandler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	job, created, err := h.svc.Submit(*req.Path)
+	job, created, err := h.svc.Submit(r.Context(), *req.Path)
 	writeSubmitted(w, job, created, err)
 }
 
 // writeSubmitted answers a Submit: 202 for a new job, 200 for an existing
-// one, 400 for an invalid path.
+// one, 400 for an invalid path, 500 if the job could not be saved.
 func writeSubmitted(w http.ResponseWriter, job translation.Job, created bool, err error) {
 	switch {
 	case errors.Is(err, translation.ErrInvalidPath):
@@ -167,8 +168,13 @@ func (h translationsHandler) get(w http.ResponseWriter, r *http.Request) {
 	if !h.available(w) {
 		return
 	}
-	job, ok := h.svc.Get(r.PathValue("id"))
-	if !ok {
+	job, found, err := h.svc.Get(r.Context(), r.PathValue("id"))
+	if err != nil {
+		slog.Error("read translation", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not read the translation")
+		return
+	}
+	if !found {
 		writeError(w, http.StatusNotFound, "translation not found")
 		return
 	}

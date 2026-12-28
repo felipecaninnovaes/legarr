@@ -34,6 +34,8 @@ const (
 	ReasonParseError           = "parse_error"
 	ReasonTranslationFailed    = "translation_failed"
 	ReasonWriteError           = "write_error"
+	ReasonInvalidPath          = "invalid_path"
+	ReasonInterrupted          = "interrupted"
 )
 
 // MaxSourceBytes bounds a source subtitle; real ones are well under 5 MB.
