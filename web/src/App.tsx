@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { HistoryPage } from "./activity/HistoryPage";
 import { QueuePage } from "./activity/QueuePage";
+import { AuthGate } from "./auth/AuthGate";
 import { Layout } from "./layout/Layout";
 import { Link } from "./layout/Link";
 import { Page } from "./layout/Page";
@@ -8,9 +9,11 @@ import { navigate, usePath } from "./router";
 
 export function App() {
   return (
-    <Layout>
-      <Route />
-    </Layout>
+    <AuthGate>
+      <Layout>
+        <Route />
+      </Layout>
+    </AuthGate>
   );
 }
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LogoutButton } from "../auth/LogoutButton";
 import { usePath } from "../router";
 import styles from "./Layout.module.css";
 import { Link } from "./Link";
@@ -33,6 +34,7 @@ export function Layout({ children }: { children: ReactNode }) {
             ))}
           </ul>
         </nav>
+        <LogoutButton />
       </header>
       {children}
     </div>

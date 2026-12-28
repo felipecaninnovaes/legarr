@@ -54,13 +54,13 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `api.test.ts` (`401` avisa, exceto no login; espera do `429`), textos em pt-BR das mensagens novas
   - Verificar: `just test web/src/api.test.ts`
 
-- [ ] **T9** — `AuthGate`, tela de login e Sair
+- [x] **T9** — `AuthGate`, tela de login e Sair
   - Requisitos: R11, R18, R19 (Sair), R20
   - Arquivos: `web/src/auth/{AuthGate,LoginPage}.tsx`, `web/src/{App.tsx,layout/Layout.tsx}`, testes
   - Teste: `AuthGate.test.tsx` (CA21, CA23 Sair; servidor fora do ar oferece tentar de novo; `403` de `Host` desconhecido orienta sobre `LEGARR_ALLOWED_HOSTS`), `LoginPage.test.tsx` (CA22, `autocomplete`)
   - Verificar: `just test web/src/auth/AuthGate.test.tsx web/src/auth/LoginPage.test.tsx web/src/App.test.tsx`
 
-- [ ] **T10** — Tela de primeiro acesso
+- [x] **T10** — Tela de primeiro acesso
   - Requisitos: R4, R5, R20
   - Arquivos: `web/src/auth/SetupPage.tsx`, teste
   - Teste: `SetupPage.test.tsx` (CA20; `409` leva ao login)
@@ -93,3 +93,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 ## Notas de desvio
 <!-- T#: o que mudou em relação ao plano e por quê -->
 - T5: `Cache-Control: no-store` vale para toda resposta JSON, e não só para `/api/auth`, porque sai de `writeJSON`.
+- T9 e T10: um commit só, porque o `AuthGate` importa as duas telas.
