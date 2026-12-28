@@ -49,7 +49,7 @@ Esta spec guarda os jobs em SQLite, retoma o trabalho na subida e entrega a prim
 | R12 | `POST /api/translations/{id}/retry` cria um job novo para o mesmo vídeo a partir de um job `failed`, `skipped` ou `canceled`, com a mesma validação e deduplicação do `POST /api/translations`. O novo job herda o `trigger`, para que o rescan aconteça. O original fica no histórico. Outros estados respondem `409`. | obrigatório |
 | R13 | `DELETE /api/translations/{id}` apaga um job terminado (`204`); job ativo responde `409`. `DELETE /api/translations` apaga todos os terminados e responde `200` com `{"deleted": n}`. Nenhum dos dois toca em arquivos de mídia ou legenda. | obrigatório |
 | R14 | ID inexistente em R11, R12 e R13 responde `404`. Sem configuração completa, todas as rotas novas respondem `503` como as atuais. | obrigatório |
-| R15 | As rotas que alteram dados em `/api/translations` rejeitam com `403` requisições de navegador vindas de outra origem. Clientes que não são navegadores (`curl`, scripts) continuam funcionando. | obrigatório |
+| R15 | As rotas que alteram dados em `/api/translations` rejeitam com `403` requisições de navegador vindas de outra origem. Clientes que não são navegadores (`curl`, scripts) continuam funcionando. Todas as rotas de `/api/translations`, inclusive as de leitura, rejeitam com `403` um `Host` que seja nome público e não esteja em `LEGARR_ALLOWED_HOSTS`; IPs, `localhost`, nomes sem ponto e sufixos de rede local são sempre aceitos. | obrigatório |
 
 ### UI
 | ID | Requisito | Prioridade |
@@ -89,6 +89,7 @@ Esta spec guarda os jobs em SQLite, retoma o trabalho na subida e entrega a prim
 - **CA20 (R13)** — Dado um job terminado, quando é apagado pelo ID, então a resposta é `204` e o `GET` seguinte é `404`. Dado um job ativo, então `409`.
 - **CA21 (R14)** — Dado um ID inexistente, então cancelar, repetir e apagar respondem `404`. Dado um legarr sem configuração, então as rotas novas respondem `503` com `missing`.
 - **CA22 (R15)** — Dada uma requisição com `Sec-Fetch-Site: cross-site` a cada rota que altera dados, então a resposta é `403` sem efeito. Sem cabeçalhos de navegador, ela é processada.
+- **CA31 (R15)** — Dado um `Host` de nome público desconhecido, então toda rota de `/api/translations` responde `403` sem efeito. Dado um IP, um nome local ou um nome de `LEGARR_ALLOWED_HOSTS`, ela é processada.
 
 **UI**
 - **CA23 (R16)** — Dado o endereço `/`, então a Fila aparece. Dado `/activity/history` aberto direto, então o Histórico aparece.
@@ -133,3 +134,4 @@ Esta spec guarda os jobs em SQLite, retoma o trabalho na subida e entrega a prim
 | Data | Mudança | Motivo |
 |---|---|---|
 | 2026-12-28 | Criação e aprovação | — |
+| 2026-12-28 | R15 passa a validar o `Host` (`LEGARR_ALLOWED_HOSTS`); novo CA31 | A revisão de segurança mostrou que DNS rebinding contorna a checagem de origem |

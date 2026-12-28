@@ -16,7 +16,7 @@ var testFS = fstest.MapFS{
 func get(t *testing.T, target string) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	NewHandler(Options{Static: testFS}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+	NewHandler(Options{AllowedHosts: testHosts, Static: testFS}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
 	return rec
 }
 

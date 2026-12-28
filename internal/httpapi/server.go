@@ -20,6 +20,9 @@ type Options struct {
 	Missing []string
 	// Instances may call POST /api/webhooks/{name}.
 	Instances []Instance
+	// AllowedHosts are the public names legarr is reached by, usually
+	// through a reverse proxy. IP addresses and local names always work.
+	AllowedHosts []string
 }
 
 // NewHandler returns the root handler: JSON API under /api/ and the SPA for
@@ -44,7 +47,8 @@ func NewHandler(o Options) http.Handler {
 		"POST /api/translations/{id}/cancel": t.cancel,
 		"POST /api/translations/{id}/retry":  t.retry,
 	} {
-		mux.Handle(pattern, sameOrigin.Handler(handler)) // lets GET through
+		// sameOrigin lets GET through; requireKnownHost checks it too.
+		mux.Handle(pattern, requireKnownHost(o.AllowedHosts, sameOrigin.Handler(handler)))
 	}
 	mux.HandleFunc("POST /api/webhooks/{name}", newWebhooksHandler(t, o.Instances).receive)
 	mux.HandleFunc("/api/", http.NotFound)

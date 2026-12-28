@@ -138,7 +138,7 @@ func TestUnknownID(t *testing.T) {
 
 // CA21
 func TestUnconfigured(t *testing.T) {
-	a := api{handler: NewHandler(Options{Static: testFS, Missing: []string{"media_roots"}})}
+	a := api{handler: NewHandler(Options{AllowedHosts: testHosts, Static: testFS, Missing: []string{"media_roots"}})}
 	for _, r := range newRoutes("x") {
 		if code, b := a.do(t, r[0], r[1], ""); code != http.StatusServiceUnavailable || !slices.Equal(b.Missing, []string{"media_roots"}) {
 			t.Errorf("%s %s = %d %+v", r[0], r[1], code, b)
@@ -164,7 +164,7 @@ func (brokenService) Delete(context.Context, string) error        { return errIn
 func (brokenService) DeleteFinished(context.Context) (int, error) { return 0, errInternal }
 
 func TestActionStoreFailure(t *testing.T) {
-	a := api{handler: NewHandler(Options{Static: testFS, Translations: brokenService{}})}
+	a := api{handler: NewHandler(Options{AllowedHosts: testHosts, Static: testFS, Translations: brokenService{}})}
 	routes := append(newRoutes("x")[:4], [2]string{http.MethodGet, "/api/translations?state=finished"})
 	for _, r := range routes {
 		if code, b := a.do(t, r[0], r[1], ""); code != http.StatusInternalServerError || b.Error == "" || strings.Contains(b.Error, "legarr.db") {
@@ -212,9 +212,54 @@ func TestCrossOriginWebhook(t *testing.T) {
 	req.SetBasicAuth("sonarr", "tv-token")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	req.Host = "evil.example"
 	rec := httptest.NewRecorder()
 	a.handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Errorf("webhook = %d %s", rec.Code, rec.Body)
+	}
+}
+
+// testHosts allows the Host that httptest.NewRequest sends.
+var testHosts = []string{"example.com"}
+
+// CA31: a site that points its own name at legarr (DNS rebinding) looks like
+// the same origin to the browser, so its name in Host is what gives it away.
+func TestHost(t *testing.T) {
+	st := newStore(t)
+	for _, j := range history(1) {
+		if err := st.Insert(context.Background(), j); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := newAPIWithStore(t, st, stubRunner{}, nil).svc
+	h := NewHandler(Options{Static: testFS, Translations: svc, AllowedHosts: []string{"Legarr.Example.org"}})
+	do := func(method, target, host string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, nil)
+		req.Host = host
+		req.Header.Set("Origin", "http://"+host)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	routes := append(newRoutes("f1"), [2]string{http.MethodPost, "/api/translations"}, [2]string{http.MethodGet, "/api/translations/f1"})
+	for _, host := range []string{"evil.example:6868", "evil.example", "127.0.0.1.evil.example", "notlegarr.example.org", "legarr.example.org.evil.example", "local.evil.example."} {
+		for _, r := range routes {
+			rec := do(r[0], r[1], host)
+			if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "LEGARR_ALLOWED_HOSTS") {
+				t.Errorf("Host %s: %s %s = %d %s", host, r[0], r[1], rec.Code, rec.Body)
+			}
+		}
+		if rec := do(http.MethodGet, "/api/health", host); rec.Code != http.StatusOK {
+			t.Errorf("Host %s: health = %d", host, rec.Code)
+		}
+	}
+	for _, host := range []string{
+		"192.168.0.10:6868", "10.0.0.2", "[::1]:6868", "[fd00::1]", "localhost:6868", "legarr:6868", "NAS",
+		"nas.local:6868", "nas.lan", "nas.home.arpa", "legarr.example.org", "LEGARR.example.org.:443",
+	} {
+		if rec := do(http.MethodGet, "/api/translations/f1", host); rec.Code != http.StatusOK {
+			t.Errorf("Host %s = %d %s", host, rec.Code, rec.Body)
+		}
 	}
 }

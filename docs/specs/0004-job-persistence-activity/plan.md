@@ -31,7 +31,7 @@ Todo erro cita o caminho. O banco abre **mesmo sem configuração completa**, po
 
 **Cancelar, repetir, apagar (R11–R13).** Cada execução tem um contexto próprio. Cancelar um job na fila grava `canceled` e o remove dela. Em andamento, marca o job e cancela o contexto: `done` continua `done`, e qualquer outro resultado vira `canceled`. O runner confere o contexto imediatamente antes de pôr a legenda no lugar (`output.go:58`). `Retry` lê o job antigo e chama o mesmo `submit`, com o `trigger` herdado. `Delete` só apaga terminados, com a condição também no SQL.
 
-**API (R10, R14, R15).** Handlers novos em `translations.go`, reaproveitando `available`, `newJobResponse` e `writeSubmitted`. A proteção de origem é a `http.CrossOriginProtection` da stdlib, só nas rotas que alteram `/api/translations`, com `403` em JSON. O webhook fica de fora, pois já tem token.
+**API (R10, R14, R15).** Handlers novos em `translations.go`, reaproveitando `available`, `newJobResponse` e `writeSubmitted`. A proteção de origem é a `http.CrossOriginProtection` da stdlib, só nas rotas que alteram `/api/translations`, com `403` em JSON. Contra DNS rebinding, `host.go` confere o `Host` em todas as rotas de `/api/translations`; nomes públicos precisam estar na variável `LEGARR_ALLOWED_HOSTS` (o `config.yaml` não ganha chaves). O webhook fica de fora, pois já tem token.
 
 **UI (R16–R22).**
 - **Rotas:** um `router.ts` próprio de cerca de 40 linhas (History API + `useSyncExternalStore`), porque são duas rotas fixas.
@@ -73,7 +73,7 @@ Spike descartável com `modernc.org/sqlite` v1.64.0 e 50 mil jobs, em um esquema
 | `README.md`, `CHANGELOG.md`, `docs/architecture.md` | persistência, backup, disco local, aviso de rede, UI | — |
 
 ## Contratos alterados
-- **HTTP:** cinco rotas novas (R10 a R13). Em `POST /api/translations`, passa a existir o `403` para navegador de outra origem. O resto é aditivo: status `canceled` e motivos `interrupted` e `invalid_path`.
+- **HTTP:** cinco rotas novas (R10 a R13). Em `POST /api/translations`, passa a existir o `403` para navegador de outra origem. As rotas de `/api/translations`, inclusive as que já existiam, respondem `403` a um `Host` público desconhecido. O resto é aditivo: status `canceled` e motivos `interrupted` e `invalid_path`.
 - **Disco:** `legarr.db` em `$LEGARR_CONFIG_DIR`. As migrações só avançam.
 - **Go (interno):** os métodos do `Service` passam a receber `context.Context`, e `NewService` recebe o `Store` e pode falhar.
 

@@ -36,6 +36,7 @@ func request(t *testing.T, h http.Handler, method, target, body string) (int, st
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.Host = "localhost"
 	h.ServeHTTP(rec, req)
 	return rec.Code, rec.Body.String()
 }
@@ -238,13 +239,30 @@ func TestWebhookWiredSecretsNeverLeak(t *testing.T) {
 	if got := <-calls; got != apiKey+` {"name":"RescanSeries","seriesId":42}` {
 		t.Errorf("rescan call = %q", got)
 	}
+	stop() // the worker writes to logs
 	if !strings.Contains(logs.String(), "rescan failed") {
 		t.Errorf("no rescan warning in logs:\n%s", logs.String())
 	}
-	stop()
 	for _, out := range append(responses, logs.String(), readDatabase(t, dir)) {
 		if strings.Contains(out, apiKey) || strings.Contains(out, token) {
 			t.Errorf("secret leaked: %s", out)
+		}
+	}
+}
+
+// LEGARR_ALLOWED_HOSTS reaches the handler.
+func TestAllowedHosts(t *testing.T) {
+	t.Setenv("LEGARR_ALLOWED_HOSTS", " legarr.example.org, other.example.org ,")
+	dir, _ := configured(t, "http://translator.invalid")
+	a := startApp(t, dir)
+	defer func() { _ = a.close() }()
+	for host, want := range map[string]int{"other.example.org": http.StatusOK, "legarr.example.org:443": http.StatusOK, "evil.example": http.StatusForbidden} {
+		req := httptest.NewRequest(http.MethodGet, "/api/translations?state=active", nil)
+		req.Host = host
+		rec := httptest.NewRecorder()
+		a.handler.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("Host %s = %d, want %d", host, rec.Code, want)
 		}
 	}
 }

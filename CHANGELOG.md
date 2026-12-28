@@ -17,6 +17,7 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 
 ### Security
 - As chamadas que alteram dados em `/api/translations` respondem `403` a navegadores vindos de outra origem.
+- `/api/translations` responde `403` quando é acessado por um nome público desconhecido (proteção contra DNS rebinding). **Se você acessa o legarr por um domínio próprio, defina `LEGARR_ALLOWED_HOSTS`.** IPs e nomes locais continuam funcionando.
 
 ## [0.1.0] - 2026-12-27
 

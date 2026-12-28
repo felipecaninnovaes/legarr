@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -133,11 +134,12 @@ func newApp(ctx context.Context, configDir string, static fs.FS, log *slog.Logge
 	if err != nil {
 		return nil, err
 	}
+	hosts := strings.FieldsFunc(os.Getenv("LEGARR_ALLOWED_HOSTS"), func(r rune) bool { return r == ',' || r == ' ' })
 	instances, rescanners := arrInstances(cfg.Instances)
 	if missing := cfg.Missing(); len(missing) > 0 {
 		log.Warn("legarr is not configured; translations are disabled", "missing", missing, "path", path)
 		return &app{
-			handler: httpapi.NewHandler(httpapi.Options{Static: static, Missing: missing, Instances: instances}),
+			handler: httpapi.NewHandler(httpapi.Options{Static: static, AllowedHosts: hosts, Missing: missing, Instances: instances}),
 			store:   store,
 		}, nil
 	}
@@ -162,7 +164,7 @@ func newApp(ctx context.Context, configDir string, static fs.FS, log *slog.Logge
 		"media_roots", cfg.MediaRoots, "source_languages", cfg.SourceLanguages,
 		"base_url", tr.BaseURL, "model", tr.Model, "batch_size", tr.BatchSize, "instances", names)
 	return &app{
-		handler: httpapi.NewHandler(httpapi.Options{Static: static, Translations: svc, Instances: instances}),
+		handler: httpapi.NewHandler(httpapi.Options{Static: static, AllowedHosts: hosts, Translations: svc, Instances: instances}),
 		service: svc,
 		store:   store,
 	}, nil

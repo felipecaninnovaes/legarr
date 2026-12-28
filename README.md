@@ -80,6 +80,8 @@ O caminho precisa estar dentro de `media_roots`. Os jobs terminam como `done`, `
 
 Apagar jobs nunca apaga vídeos nem legendas. As chamadas que alteram dados respondem `403` a navegadores vindos de outra origem; `curl` e scripts funcionam normalmente. Com um proxy reverso, preserve o cabeçalho `Host` original, porque em HTTP puro a origem é comparada com ele.
 
+**Acesso por um domínio próprio:** defina `LEGARR_ALLOWED_HOSTS=legarr.exemplo.com` (separe vários por vírgula). Sem isso, `/api/translations` responde `403` a nomes públicos, para que um site malicioso não alcance o legarr apontando o próprio DNS para a sua rede. IPs, `localhost`, nomes sem ponto (como `legarr`) e nomes locais (`.local`, `.lan`, `.home`, `.internal`, `.localdomain`, `.home.arpa`) já funcionam. O webhook não é afetado, pois tem token.
+
 ### Banco de dados e backup
 
 Os jobs ficam em `$LEGARR_CONFIG_DIR/legarr.db` (SQLite) e sobrevivem a reinícios. O job em andamento recomeça do início; se o legarr cair três vezes durante o mesmo job, ele termina como `failed` (`interrupted`). O histórico fica guardado até você limpá-lo.

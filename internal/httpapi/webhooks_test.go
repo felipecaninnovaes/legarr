@@ -67,7 +67,7 @@ func newWebhookAPI(t *testing.T, r translation.JobRunner, rs translation.Rescann
 		{Name: "notoken", Type: arr.Sonarr},
 	}
 	return webhookAPI{
-		handler: NewHandler(Options{Static: testFS, Translations: svc, Instances: instances}),
+		handler: NewHandler(Options{AllowedHosts: testHosts, Static: testFS, Translations: svc, Instances: instances}),
 		media:   a.media,
 		svc:     svc,
 	}
@@ -276,9 +276,10 @@ func TestWebhookDedup(t *testing.T) {
 // CA15: an unconfigured legarr answers authenticated webhooks with 503.
 func TestWebhookUnconfigured(t *testing.T) {
 	h := NewHandler(Options{
-		Static:    testFS,
-		Missing:   []string{"translator.model"},
-		Instances: []Instance{{Name: "tv", Type: arr.Sonarr, Token: "tv-token"}},
+		AllowedHosts: testHosts,
+		Static:       testFS,
+		Missing:      []string{"translator.model"},
+		Instances:    []Instance{{Name: "tv", Type: arr.Sonarr, Token: "tv-token"}},
 	})
 	a := webhookAPI{handler: h}
 	rec := a.send(t, tvHook(fixture(t, "sonarr-download.json")))
