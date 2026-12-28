@@ -30,3 +30,26 @@ type Prober interface {
 type Rescanner interface {
 	Rescan(ctx context.Context, instance string, itemID int) error
 }
+
+// Store keeps jobs across restarts, in the order they were added. A job is
+// finished once FinishedAt is set; until then no other unfinished job may
+// have the same path.
+type Store interface {
+	// Unfinished returns the queued and running jobs, first in line first.
+	Unfinished(ctx context.Context) ([]Job, error)
+	// PendingRescans returns the jobs whose rescan is pending, oldest first.
+	PendingRescans(ctx context.Context) ([]Job, error)
+	// Insert adds a job at the end of the queue.
+	Insert(ctx context.Context, j Job) error
+	// Update saves every field of the job with j.ID, which keeps its place
+	// in the queue. It does nothing if the job was deleted.
+	Update(ctx context.Context, j Job) error
+	Get(ctx context.Context, id string) (j Job, found bool, err error)
+	// Finished returns a page of the finished jobs, latest first, and how
+	// many there are in total.
+	Finished(ctx context.Context, limit, offset int) (jobs []Job, total int, err error)
+	// DeleteFinished deletes a job, unless it is unfinished or unknown.
+	DeleteFinished(ctx context.Context, id string) (deleted bool, err error)
+	// DeleteAllFinished returns how many jobs it deleted.
+	DeleteAllFinished(ctx context.Context) (int, error)
+}

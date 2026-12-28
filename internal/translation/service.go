@@ -26,6 +26,8 @@ type Job struct {
 	// replaces them instead of changing them, so snapshots can share them.
 	Trigger *Trigger
 	Rescan  *Rescan
+	// Interruptions counts the crashes that cut this job short.
+	Interruptions int
 }
 
 // TriggerKind is what a webhook's ItemID refers to.

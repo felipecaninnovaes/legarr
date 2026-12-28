@@ -16,7 +16,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `open_test.go::TestOpenCreates` (CA1), `TestOpenRejects` (CA9: inválido, versão maior, sem permissão, já aberto; bytes intactos), `TestMigrationIsAtomic` (CA10)
   - Verificar: `just test internal/sqlite`
 
-- [ ] **T3** — Porta `Store` e sua implementação
+- [x] **T3** — Porta `Store` e sua implementação
   - Requisitos: R1, R10 (consulta)
   - Arquivos: `internal/translation/{ports.go,service.go}` (tipos), `internal/sqlite/{store.go,store_test.go}`
   - Teste: `store_test.go::TestRoundTrip` (CA2), `TestUnfinishedOrder`, `TestFinishedPages` (CA11, CA12), `TestDeleteOnlyFinished`, `TestFinishedUsesIndex`, `BenchmarkFinished50k`
