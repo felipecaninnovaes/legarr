@@ -1,6 +1,6 @@
 # 0004 — Persistência de jobs e tela de Atividade
 
-- **Status:** aprovada
+- **Status:** implementada
 - **Autor:** Felipe Canin Novaes
 - **Data:** 2026-12-28
 - **ADRs relacionados:** [0003](../../adr/0003-go-react-single-binary-stack.md); novo ADR no `/plan` para o driver SQLite e as migrações
@@ -137,3 +137,4 @@ Esta spec guarda os jobs em SQLite, retoma o trabalho na subida e entrega a prim
 | 2026-12-28 | Criação e aprovação | — |
 | 2026-12-28 | R15 passa a validar o `Host` (`LEGARR_ALLOWED_HOSTS`); novo CA31 | A revisão de segurança mostrou que DNS rebinding contorna a checagem de origem |
 | 2026-12-28 | R15 passa a proibir a exibição em iframe; novo CA32 | A revisão de segurança mostrou que um site podia embutir a UI e induzir cliques (clickjacking) |
+| 2026-12-28 | Status → implementada | PRs #10 (jobs e API) e #11 (tela de Atividade) mergeados, com CI verde na `main` |
