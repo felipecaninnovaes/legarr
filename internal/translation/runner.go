@@ -15,11 +15,12 @@ type Status string
 
 // Job statuses.
 const (
-	StatusQueued  Status = "queued"
-	StatusRunning Status = "running"
-	StatusDone    Status = "done"
-	StatusSkipped Status = "skipped"
-	StatusFailed  Status = "failed"
+	StatusQueued   Status = "queued"
+	StatusRunning  Status = "running"
+	StatusDone     Status = "done"
+	StatusSkipped  Status = "skipped"
+	StatusFailed   Status = "failed"
+	StatusCanceled Status = "canceled"
 )
 
 // Reason codes that start Result.Reason, optionally followed by ": detail".
@@ -132,7 +133,7 @@ func (r *Runner) translate(ctx context.Context, video string, src Candidate, pro
 	if err != nil {
 		return failed(ReasonTranslationFailed, err)
 	}
-	if err := writeAtomic(out, rendered); err != nil {
+	if err := writeAtomic(ctx, out, rendered); err != nil {
 		if errors.Is(err, ErrOutputExists) {
 			return Result{Status: StatusSkipped, Reason: ReasonOutputExists}
 		}

@@ -1,6 +1,7 @@
 package translation
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -30,7 +31,7 @@ func TestOutputPath(t *testing.T) {
 func TestWriteAtomic(t *testing.T) {
 	dir := t.TempDir()
 	dst := filepath.Join(dir, "v.pt-BR.srt")
-	if err := writeAtomic(dst, []byte("olá")); err != nil {
+	if err := writeAtomic(context.Background(), dst, []byte("olá")); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(dst)
@@ -54,7 +55,7 @@ func TestWriteAtomicExisting(t *testing.T) {
 	if err := os.WriteFile(dst, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	err := writeAtomic(dst, []byte("new"))
+	err := writeAtomic(context.Background(), dst, []byte("new"))
 	if !errors.Is(err, ErrOutputExists) {
 		t.Fatalf("err = %v, want ErrOutputExists", err)
 	}
@@ -73,7 +74,7 @@ func TestWriteAtomicReadOnlyDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
-	if err := writeAtomic(filepath.Join(dir, "v.pt-BR.srt"), []byte("x")); err == nil {
+	if err := writeAtomic(context.Background(), filepath.Join(dir, "v.pt-BR.srt"), []byte("x")); err == nil {
 		t.Fatal("want error writing to a read-only directory")
 	}
 	assertOnlyFiles(t, dir)

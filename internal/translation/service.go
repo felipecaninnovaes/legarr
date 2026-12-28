@@ -24,7 +24,7 @@ type Job struct {
 	TranslatedCues int
 	TotalCues      int
 	CreatedAt      time.Time
-	FinishedAt     time.Time // zero until done, skipped or failed
+	FinishedAt     time.Time // zero while queued or running
 	// Trigger and Rescan are nil for jobs created by hand. The Service
 	// replaces them instead of changing them, so snapshots can share them.
 	Trigger *Trigger
@@ -96,8 +96,25 @@ type Service struct {
 	active  map[string]string // resolved path → id of a queued or running job
 	queue   []string
 	unsaved map[string]*Job // jobs whose latest state the store refused
+	running *execution      // nil while the worker is idle
 	wake    chan struct{}
 }
+
+// execution is the job the worker is running.
+type execution struct {
+	job      *Job
+	ctx      context.Context // ends when the job is canceled or legarr stops
+	cancel   context.CancelFunc
+	canceled bool // by the user
+}
+
+// Errors of the actions on a job.
+var (
+	ErrNotFound     = errors.New("translation not found")
+	ErrFinished     = errors.New("translation has already finished")
+	ErrActive       = errors.New("translation is queued or running")
+	ErrNotRetryable = errors.New("only failed, skipped and canceled translations can be retried")
+)
 
 // NewService returns a service that accepts videos under roots and resumes
 // the unfinished jobs in store. rescan may be nil when no *arr instance is
@@ -256,6 +273,113 @@ func (s *Service) Get(ctx context.Context, id string) (Job, bool, error) {
 	return s.store.Get(ctx, id)
 }
 
+// Active returns a page of the unfinished jobs, in the order they run, and
+// how many there are in total.
+func (s *Service) Active(limit, offset int) (jobs []Job, total int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids := s.queue
+	if s.running != nil {
+		ids = slices.Concat([]string{s.running.job.ID}, s.queue)
+	}
+	start := min(offset, len(ids))
+	for _, id := range ids[start:min(start+limit, len(ids))] {
+		jobs = append(jobs, *s.jobs[id])
+	}
+	return jobs, len(ids)
+}
+
+// Finished returns a page of the history, latest first, and how many jobs it
+// has in total.
+func (s *Service) Finished(ctx context.Context, limit, offset int) (jobs []Job, total int, err error) {
+	return s.store.Finished(ctx, limit, offset)
+}
+
+// Cancel cancels an unfinished job. A queued one is returned already
+// canceled. A running one is returned still running: it ends canceled soon,
+// or done if its subtitle was already written.
+func (s *Service) Cancel(ctx context.Context, id string) (Job, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	j, ok := s.jobs[id]
+	switch {
+	case !ok:
+		if _, found, err := s.store.Get(ctx, id); err != nil {
+			return Job{}, err
+		} else if !found {
+			return Job{}, ErrNotFound
+		}
+		return Job{}, ErrFinished
+	case !j.FinishedAt.IsZero():
+		return Job{}, ErrFinished
+	case s.running != nil && s.running.job == j:
+		s.running.canceled = true
+		s.running.cancel()
+		s.log.Info("canceling the running translation", "id", id, "path", j.Path)
+		return *j, nil
+	}
+	canceled := *j
+	canceled.Status, canceled.FinishedAt = StatusCanceled, time.Now().UTC()
+	if err := s.store.Update(context.WithoutCancel(ctx), canceled); err != nil {
+		return Job{}, err
+	}
+	s.queue = slices.DeleteFunc(s.queue, func(q string) bool { return q == id })
+	delete(s.active, j.Path)
+	delete(s.jobs, id)
+	delete(s.unsaved, id)
+	s.log.Info("translation canceled", "id", id, "path", j.Path)
+	return canceled, nil
+}
+
+// Retry submits the video of a job that failed, was skipped or was canceled
+// again, with the same trigger. The original job stays in the history.
+func (s *Service) Retry(ctx context.Context, id string) (job Job, created bool, err error) {
+	j, found, err := s.Get(ctx, id)
+	switch {
+	case err != nil:
+		return Job{}, false, err
+	case !found:
+		return Job{}, false, ErrNotFound
+	case j.Status != StatusFailed && j.Status != StatusSkipped && j.Status != StatusCanceled:
+		return Job{}, false, ErrNotRetryable
+	}
+	return s.submit(ctx, j.Path, j.Trigger)
+}
+
+// Delete removes a finished job from the history. Files are never touched.
+func (s *Service) Delete(ctx context.Context, id string) error {
+	ctx = context.WithoutCancel(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if j, ok := s.jobs[id]; ok {
+		if j.FinishedAt.IsZero() {
+			return ErrActive
+		}
+		// Still stored as unfinished, which the store would not delete.
+		if s.save(ctx, j); s.unsaved[id] != nil {
+			return fmt.Errorf("translation %s is not saved yet", id)
+		}
+	}
+	deleted, err := s.store.DeleteFinished(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !deleted {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// DeleteFinished clears the history and returns how many jobs it had. Files
+// are never touched.
+func (s *Service) DeleteFinished(ctx context.Context) (int, error) {
+	ctx = context.WithoutCancel(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.flush(ctx)
+	return s.store.DeleteAllFinished(ctx)
+}
+
 // Run processes queued jobs until ctx is done. A job that ctx cuts short
 // goes back to the front of the queue (R4).
 func (s *Service) Run(ctx context.Context) {
@@ -267,8 +391,8 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	s.rescans = nil
 	for ctx.Err() == nil {
-		if j, ok := s.next(ctx); ok {
-			s.process(ctx, j)
+		if e := s.next(ctx); e != nil {
+			s.process(ctx, e)
 			continue
 		}
 		select {
@@ -281,28 +405,37 @@ func (s *Service) Run(ctx context.Context) {
 	s.flush(ctx) // the last chance to save
 }
 
-// next marks the first queued job as running. Its Path never changes, so the
-// worker may read it without the lock.
-func (s *Service) next(ctx context.Context) (*Job, bool) {
+// next marks the first queued job as running, or returns nil. The job's Path
+// never changes, so the worker may read it without the lock.
+func (s *Service) next(ctx context.Context) *execution {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.flush(ctx)
 	if len(s.queue) == 0 {
-		return nil, false
+		return nil
 	}
 	j := s.jobs[s.queue[0]]
 	s.queue = s.queue[1:]
 	j.Status = StatusRunning
 	s.save(ctx, j)
-	return j, true
+	s.running = &execution{job: j}
+	s.running.ctx, s.running.cancel = context.WithCancel(ctx)
+	return s.running
 }
 
-func (s *Service) process(ctx context.Context, j *Job) {
+func (s *Service) process(ctx context.Context, e *execution) {
+	j := e.job
 	s.log.Info("translation started", "id", j.ID, "path", j.Path)
-	res := s.run(ctx, j)
+	res := s.run(e.ctx, j)
+	e.cancel()
 
 	s.mu.Lock()
-	if ctx.Err() != nil && res.Status == StatusFailed {
+	s.running = nil
+	switch {
+	case res.Status == StatusDone: // the subtitle is on disk, whatever came after
+	case e.canceled:
+		res = Result{Status: StatusCanceled, Source: res.Source}
+	case ctx.Err() != nil && res.Status == StatusFailed:
 		j.requeue()
 		s.queue = slices.Insert(s.queue, 0, j.ID)
 		s.save(ctx, j)

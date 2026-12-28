@@ -34,7 +34,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `TestShutdownRequeues` (CA5: ordem, sem `failed`, sem interrupção, sem temporário), `TestPortInUseStartsNoJob`
   - Verificar: `just test ./internal/translation ./cmd/legarr`
 
-- [ ] **T6** — Núcleo: cancelar, repetir, apagar e listar
+- [x] **T6** — Núcleo: cancelar, repetir, apagar e listar
   - Requisitos: R10, R11, R12, R13
   - Arquivos: `internal/translation/{service.go,runner.go,output.go,actions_test.go}`
   - Teste: `actions_test.go::TestCancelQueued` (CA14), `TestCancelRunning` (CA15), `TestCancelAfterWrite`, `TestCancelFinished` (CA16), `TestRetry` (CA17, CA18), `TestDelete` (CA19, CA20), `TestListActive` (CA11)
