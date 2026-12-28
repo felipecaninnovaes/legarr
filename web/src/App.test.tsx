@@ -17,7 +17,8 @@ async function open(path: string) {
         : new Promise(() => {}), // the lists have their own tests
   );
   render(<App />);
-  await screen.findByRole("navigation");
+  // "/" has no page of its own: it shows up after the redirect.
+  await screen.findByRole("heading", { level: 1 });
 }
 
 const heading = (name: string) =>
@@ -40,7 +41,7 @@ describe("App", () => {
     expect(screen.getByRole("link", { name: "Fila" })).not.toHaveAttribute(
       "aria-current",
     );
-    expect(document.title).toBe("Histórico - legarr");
+    await waitFor(() => expect(document.title).toBe("Histórico - legarr"));
   });
 
   it("opens the security settings", async () => {
