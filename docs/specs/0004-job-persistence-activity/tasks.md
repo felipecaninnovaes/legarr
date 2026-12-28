@@ -66,7 +66,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `App.test.tsx` (CA23: `/`, `/activity/history` direto, navegação, voltar)
   - Verificar: `just test web/src/App.test.tsx`
 
-- [ ] **T11** — Cliente da API e polling
+- [x] **T11** — Cliente da API e polling
   - Requisitos: R20, R21
   - Arquivos: `web/src/{api.ts,usePolling.ts}`, testes
   - Teste: `usePolling.test.tsx` (CA29; resposta atrasada descartada; erro mantém os dados), `api.test.ts` (`503` com `missing`, resposta que não é JSON)
