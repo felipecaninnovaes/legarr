@@ -1,6 +1,6 @@
 # 0005 — Autenticação da UI e da API
 
-- **Status:** aprovada
+- **Status:** implementada
 - **Autor:** Felipe Canin Novaes
 - **Data:** 2026-12-28
 - **ADRs relacionados:** [0004](../../adr/0004-config-file-yaml.md), [0005](../../adr/0005-arr-instances-in-config-file.md), [0008](../../adr/0008-sqlite-driver-and-migrations.md), [0009](../../adr/0009-credentials-and-sessions.md)
@@ -152,3 +152,4 @@ O modelo é o das *arr: um usuário único com senha, criado no primeiro acesso,
 |---|---|---|
 | 2026-12-28 | Criação e aprovação | Entrevista `/spec` |
 | 2026-12-28 | Questões em aberto resolvidas | `/plan` e ADR 0009 |
+| 2026-12-28 | Status → implementada | PRs #13 (conta, sessões e API key) e #14 (UI e exigência do login) mergeados, com CI verde na `main` |
