@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -169,5 +170,51 @@ func TestActionStoreFailure(t *testing.T) {
 		if code, b := a.do(t, r[0], r[1], ""); code != http.StatusInternalServerError || b.Error == "" || strings.Contains(b.Error, "legarr.db") {
 			t.Errorf("%s %s = %d %+v", r[0], r[1], code, b)
 		}
+	}
+}
+
+// CA22: browsers on another site cannot change anything. Requests without
+// browser headers (curl, scripts) and the UI itself go through.
+func TestCrossOrigin(t *testing.T) {
+	routes := append(newRoutes("f1")[:4], [2]string{http.MethodPost, "/api/translations"})
+	for _, headers := range [][]string{
+		{"Sec-Fetch-Site", "cross-site"},
+		{"Sec-Fetch-Site", "same-site"},
+		{"Origin", "http://evil.example"}, // plain HTTP: browsers send no Sec-Fetch-Site
+	} {
+		a := newAPIWithJobs(t, stubRunner{}, history(2)...)
+		for _, r := range routes {
+			rec := a.send(r[0], r[1], headers...)
+			if rec.Code != http.StatusForbidden || rec.Header().Get("Content-Type") != "application/json" || !strings.Contains(rec.Body.String(), `"error"`) {
+				t.Errorf("%v %s %s = %d %s", headers, r[0], r[1], rec.Code, rec.Body)
+			}
+		}
+		if _, b := a.list(t, "?state=finished"); b.Total != 2 {
+			t.Errorf("%v: history has %d jobs, want 2", headers, b.Total)
+		}
+		if rec := a.send(http.MethodGet, "/api/translations?state=finished", headers...); rec.Code != http.StatusOK {
+			t.Errorf("%v GET = %d", headers, rec.Code)
+		}
+	}
+
+	for _, headers := range [][]string{nil, {"Sec-Fetch-Site", "same-origin"}, {"Origin", "http://example.com"}} { // httptest's Host
+		a := newAPIWithJobs(t, stubRunner{}, history(2)...)
+		if rec := a.send(http.MethodDelete, "/api/translations/f1", headers...); rec.Code != http.StatusNoContent {
+			t.Errorf("%v DELETE = %d %s", headers, rec.Code, rec.Body)
+		}
+	}
+}
+
+// The webhook has its own token, so where it comes from does not matter.
+func TestCrossOriginWebhook(t *testing.T) {
+	a := newWebhookAPI(t, stubRunner{}, nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/webhooks/tv", bytes.NewReader(fixture(t, "sonarr-test.json")))
+	req.SetBasicAuth("sonarr", "tv-token")
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	rec := httptest.NewRecorder()
+	a.handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Errorf("webhook = %d %s", rec.Code, rec.Body)
 	}
 }

@@ -29,13 +29,23 @@ func NewHandler(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	t := translationsHandler{svc: o.Translations, missing: o.Missing}
-	mux.HandleFunc("POST /api/translations", t.create)
-	mux.HandleFunc("GET /api/translations", t.list)
-	mux.HandleFunc("DELETE /api/translations", t.clear)
-	mux.HandleFunc("GET /api/translations/{id}", t.get)
-	mux.HandleFunc("DELETE /api/translations/{id}", t.remove)
-	mux.HandleFunc("POST /api/translations/{id}/cancel", t.cancel)
-	mux.HandleFunc("POST /api/translations/{id}/retry", t.retry)
+	// legarr has no login yet, so a page on another site could make the
+	// browser of someone on the local network call these routes (R15).
+	sameOrigin := http.NewCrossOriginProtection()
+	sameOrigin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusForbidden, "cross-origin request rejected")
+	}))
+	for pattern, handler := range map[string]http.HandlerFunc{
+		"GET /api/translations":              t.list,
+		"POST /api/translations":             t.create,
+		"DELETE /api/translations":           t.clear,
+		"GET /api/translations/{id}":         t.get,
+		"DELETE /api/translations/{id}":      t.remove,
+		"POST /api/translations/{id}/cancel": t.cancel,
+		"POST /api/translations/{id}/retry":  t.retry,
+	} {
+		mux.Handle(pattern, sameOrigin.Handler(handler)) // lets GET through
+	}
 	mux.HandleFunc("POST /api/webhooks/{name}", newWebhooksHandler(t, o.Instances).receive)
 	mux.HandleFunc("/api/", http.NotFound)
 	mux.Handle("/", spaHandler(o.Static))

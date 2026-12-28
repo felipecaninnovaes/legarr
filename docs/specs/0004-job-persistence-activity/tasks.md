@@ -46,7 +46,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `list_test.go::TestList` (CA11, CA12), `TestListInvalid` (CA13); `actions_test.go::TestCancel`, `TestRetry`, `TestDelete` (CA14–CA20), `TestUnknownID` e `TestUnconfigured` (CA21)
   - Verificar: `just test internal/httpapi`
 
-- [ ] **T8** — `httpapi`: recusar outra origem
+- [x] **T8** — `httpapi`: recusar outra origem
   - Requisitos: R15
   - Arquivos: `internal/httpapi/{server.go,actions_test.go}`
   - Teste: `actions_test.go::TestCrossOrigin` (CA22: todas as rotas que alteram dados; sem cabeçalhos passa; webhook não é afetado)
