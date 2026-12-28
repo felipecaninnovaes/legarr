@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -255,27 +256,29 @@ func (s *Service) Get(ctx context.Context, id string) (Job, bool, error) {
 	return s.store.Get(ctx, id)
 }
 
-// Run processes queued jobs until ctx is done.
+// Run processes queued jobs until ctx is done. A job that ctx cuts short
+// goes back to the front of the queue (R4).
 func (s *Service) Run(ctx context.Context) {
 	for _, j := range s.rescans {
+		if ctx.Err() != nil {
+			break
+		}
 		s.requestRescan(ctx, j)
 	}
 	s.rescans = nil
-	for {
-		j, ok := s.next(ctx)
-		if !ok {
-			select {
-			case <-ctx.Done():
-				s.mu.Lock()
-				s.flush(ctx)
-				s.mu.Unlock()
-				return
-			case <-s.wake:
-				continue
-			}
+	for ctx.Err() == nil {
+		if j, ok := s.next(ctx); ok {
+			s.process(ctx, j)
+			continue
 		}
-		s.process(ctx, j)
+		select {
+		case <-ctx.Done():
+		case <-s.wake:
+		}
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.flush(ctx) // the last chance to save
 }
 
 // next marks the first queued job as running. Its Path never changes, so the
@@ -299,6 +302,14 @@ func (s *Service) process(ctx context.Context, j *Job) {
 	res := s.run(ctx, j)
 
 	s.mu.Lock()
+	if ctx.Err() != nil && res.Status == StatusFailed {
+		j.requeue()
+		s.queue = slices.Insert(s.queue, 0, j.ID)
+		s.save(ctx, j)
+		s.mu.Unlock()
+		s.log.Info("translation goes back to the queue: legarr is stopping", "id", j.ID, "path", j.Path)
+		return
+	}
 	j.Status, j.Reason, j.Output, j.Source = res.Status, res.Reason, res.Output, res.Source
 	j.FinishedAt = time.Now().UTC()
 	delete(s.active, j.Path)

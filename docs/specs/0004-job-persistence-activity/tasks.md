@@ -28,7 +28,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `persistence_test.go::TestSubmitStoreFailure` (CA3), `TestResumeOrder` (CA4), `TestInterrupted` (CA6), `TestRevalidatesPath` (CA7), `TestPendingRescan` (CA8), `TestResultStoreFailure`; `httpapi`: `500` no POST e no webhook (CA3); `cmd/legarr`: `TestRestartKeepsJobs` (CA1, CA2), `TestInvalidDatabaseStops` (CA9), nenhum segredo no arquivo do banco
   - Verificar: `just test ./internal/translation ./internal/httpapi ./cmd/legarr`
 
-- [ ] **T5** — Encerramento limpo devolve o job à fila
+- [x] **T5** — Encerramento limpo devolve o job à fila
   - Requisitos: R4
   - Arquivos: `internal/translation/{service.go,persistence_test.go}`, `cmd/legarr/{main.go,persistence_test.go}`
   - Teste: `TestShutdownRequeues` (CA5: ordem, sem `failed`, sem interrupção, sem temporário), `TestPortInUseStartsNoJob`

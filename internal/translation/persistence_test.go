@@ -260,3 +260,78 @@ func TestResultStoreFailure(t *testing.T) {
 		t.Errorf("stored after shutdown = %+v, want done", got)
 	}
 }
+
+// ctxRunner reports progress and works until its context ends, then fails as
+// the real runner does.
+type ctxRunner struct{ started chan string }
+
+func (r ctxRunner) Run(ctx context.Context, video string, progress func(int, int)) Result {
+	progress(50, 120)
+	r.started <- filepath.Base(video)
+	<-ctx.Done()
+	return failed(ReasonTranslationFailed, ctx.Err())
+}
+
+// CA5: a clean shutdown puts the running job back at the front of the queue,
+// and does not count as an interruption.
+func TestShutdownRequeues(t *testing.T) {
+	dir := mediaDir(t, "a.mkv", "b.mkv")
+	st := &memStore{}
+	for range maxInterruptions + 1 { // any number of restarts is fine
+		r := ctxRunner{started: make(chan string, 2)}
+		s := newService(t, st, r, nil, dir)
+		for _, n := range []string{"a.mkv", "b.mkv"} {
+			if _, _, err := s.Submit(context.Background(), filepath.Join(dir, n)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stop := runService(t, s)
+		if got := <-r.started; got != "a.mkv" {
+			t.Fatalf("started %s, want a.mkv", got)
+		}
+		stop()
+		if len(r.started) != 0 {
+			t.Error("another job started during shutdown")
+		}
+		if len(st.jobs) != 2 {
+			t.Fatalf("jobs = %+v, want the same two", st.jobs)
+		}
+		for _, j := range st.jobs {
+			if j.Status != StatusQueued || j.Reason != "" || j.Interruptions != 0 || j.TotalCues != 0 || finished(j) {
+				t.Errorf("after shutdown: %+v, want queued as new", j)
+			}
+		}
+	}
+}
+
+// A job that ended before the shutdown reached it keeps its result.
+func TestShutdownKeepsResult(t *testing.T) {
+	dir := mediaDir(t, "a.mkv")
+	st := &memStore{}
+	r := &stubRunner{release: make(chan struct{})}
+	s := newService(t, st, r, nil, dir)
+	j, _, _ := s.Submit(context.Background(), filepath.Join(dir, "a.mkv"))
+	stop := runService(t, s)
+	waitFor(t, s, j.ID, func(j Job) bool { return j.Status == StatusRunning })
+	go func() { time.Sleep(20 * time.Millisecond); close(r.release) }()
+	stop()
+	if j, _ = getJob(t, s, j.ID); j.Status != StatusDone {
+		t.Errorf("job = %+v, want done", j)
+	}
+}
+
+// Shutdown does not wait for rescans that did not start yet.
+func TestShutdownLeavesRescansPending(t *testing.T) {
+	j := stored("/m/a.mkv", StatusDone)
+	trigger := sonarrTrigger
+	j.Trigger, j.Rescan = &trigger, &Rescan{Status: RescanPending}
+	st, rs := &memStore{jobs: []Job{j}}, newFakeRescanner(nil)
+	s := newService(t, st, &stubRunner{}, rs, "/m")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	s.Run(ctx)
+	rs.none(t)
+	if st.jobs[0].Rescan.Status != RescanPending {
+		t.Errorf("rescan = %+v", st.jobs[0].Rescan)
+	}
+}

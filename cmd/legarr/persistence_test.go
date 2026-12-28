@@ -3,8 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -92,6 +95,18 @@ func withStore(t *testing.T, dir string, f func(*sqlite.Store)) {
 	f(st)
 }
 
+func storedJob(t *testing.T, dir, id string) (j translation.Job) {
+	t.Helper()
+	withStore(t, dir, func(st *sqlite.Store) {
+		var found bool
+		var err error
+		if j, found, err = st.Get(context.Background(), id); err != nil || !found {
+			t.Fatalf("job %s: %v, %v", id, found, err)
+		}
+	})
+	return j
+}
+
 func startApp(t *testing.T, dir string) *app {
 	t.Helper()
 	a, err := newApp(context.Background(), dir, static, slog.New(slog.DiscardHandler))
@@ -153,5 +168,76 @@ func TestInvalidDatabaseStops(t *testing.T) {
 		if got, _ := os.ReadFile(path); !bytes.Equal(got, content) {
 			t.Error("the file changed")
 		}
+	}
+}
+
+// blockingProvider holds every call until the client goes away, reporting
+// when the first one arrives.
+func blockingProvider(t *testing.T) (url string, called <-chan struct{}) {
+	t.Helper()
+	ch := make(chan struct{})
+	once := sync.OnceFunc(func() { close(ch) })
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		once()
+		<-r.Context().Done()
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL, ch
+}
+
+func queuedJob(id, path string) translation.Job {
+	return translation.Job{ID: id, Path: path, Status: translation.StatusQueued, CreatedAt: time.Now().UTC()}
+}
+
+// CA5: SIGTERM (a done context) during a translation leaves the job queued
+// and no temporary file, and the server stops without an error.
+func TestShutdownRequeues(t *testing.T) {
+	url, called := blockingProvider(t)
+	dir, media := configured(t, url, "a", "b")
+	seed(t, dir, queuedJob("a", filepath.Join(media, "a.mkv")), queuedJob("b", filepath.Join(media, "b.mkv")))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- serve(ctx, "127.0.0.1:0", dir, static, slog.New(slog.DiscardHandler))
+	}()
+	select {
+	case <-called:
+	case err := <-stopped:
+		t.Fatalf("serve stopped early: %v", err)
+	}
+	cancel()
+	if err := <-stopped; err != nil {
+		t.Errorf("serve = %v", err)
+	}
+	for _, id := range []string{"a", "b"} {
+		if j := storedJob(t, dir, id); j.Status != translation.StatusQueued || j.Interruptions != 0 {
+			t.Errorf("job %s = %+v, want queued without interruptions", id, j)
+		}
+	}
+	entries, err := os.ReadDir(media)
+	if err != nil || len(entries) != 4 {
+		t.Errorf("media dir = %v, %v; want only the 4 original files", entries, err)
+	}
+}
+
+// A port in use stops legarr before it touches the queue.
+func TestPortInUseStartsNoJob(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	dir, media := configured(t, "http://translator.invalid", "a")
+	running := queuedJob("a", filepath.Join(media, "a.mkv"))
+	running.Status = translation.StatusRunning
+	seed(t, dir, running)
+	if err := serve(context.Background(), ln.Addr().String(), dir, static, slog.New(slog.DiscardHandler)); err == nil {
+		t.Fatal("serve succeeded on a port in use")
+	}
+	if j := storedJob(t, dir, "a"); j.Status != translation.StatusRunning || j.Interruptions != 0 {
+		t.Errorf("job = %+v, want it untouched", j)
 	}
 }
