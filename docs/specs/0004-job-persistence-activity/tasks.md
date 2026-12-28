@@ -10,7 +10,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: nenhum novo (docs)
   - Verificar: `just check`
 
-- [ ] **T2** — `sqlite`: abertura, migrações e esquema
+- [x] **T2** — `sqlite`: abertura, migrações e esquema
   - Requisitos: R1, R8, R9
   - Arquivos: `internal/sqlite/{open.go,migrations/0001_jobs.sql,open_test.go}`, `go.mod`, `go.sum`
   - Teste: `open_test.go::TestOpenCreates` (CA1), `TestOpenRejects` (CA9: inválido, versão maior, sem permissão, já aberto; bytes intactos), `TestMigrationIsAtomic` (CA10)
