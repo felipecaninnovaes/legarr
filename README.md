@@ -4,7 +4,7 @@ Legendas **pt-BR** para a sua biblioteca do **Sonarr** e do **Radarr**, mesmo qu
 
 Muitos lançamentos, principalmente de anime, não têm legenda em português, e ferramentas como o [Bazarr](https://github.com/morpheus65535/bazarr) não encontram nada para baixar. O legarr verifica se o vídeo já tem legenda pt-BR. Se não tiver, ele **traduz uma legenda que o arquivo já tem** (por exemplo, a faixa em inglês embutida no MKV) com um provedor de tradução plugável, que pode ser um LLM local via Ollama ou qualquer API compatível com OpenAI. A interface web segue o visual das *arr.
 
-> **Status:** em desenvolvimento inicial. Já existem o núcleo de tradução por arquivo, disparado pela API HTTP ou pelo webhook do Sonarr/Radarr, a fila e o histórico persistentes e a imagem Docker. A UI ainda não existe.
+> **Status:** em desenvolvimento inicial. Já existem o núcleo de tradução por arquivo, disparado pela API HTTP ou pelo webhook do Sonarr/Radarr, a fila e o histórico persistentes, a imagem Docker e a primeira tela da UI, Atividade.
 
 > **Segurança:** a API ainda não tem autenticação. Qualquer pessoa na rede local pode ver os caminhos dos vídeos, pedir e cancelar traduções e limpar o histórico. Não exponha a porta à internet.
 
@@ -53,7 +53,16 @@ Requer `ffmpeg`/`ffprobe` no `PATH` (o `devbox shell` já inclui).
 
 Na primeira subida, o legarr cria `$LEGARR_CONFIG_DIR/config.yaml` (padrão `/config`) com os valores padrão comentados e permissão `0600`. Enquanto faltarem `translator.base_url`, `translator.model` ou `media_roots`, ele sobe em modo "não configurado", e `POST /api/translations` responde `503` com a lista do que falta. Edite o arquivo e reinicie. Toda chave, exceto `instances`, tem uma variável de ambiente equivalente, que tem precedência sobre o arquivo: veja [.env.example](.env.example) e o [ADR 0004](docs/adr/0004-config-file-yaml.md). As instâncias do Sonarr e do Radarr só existem no arquivo ([ADR 0005](docs/adr/0005-arr-instances-in-config-file.md)).
 
-## Traduzindo um vídeo
+## Interface web
+
+Abra `http://localhost:6868`. A seção **Atividade** tem duas telas, que se atualizam sozinhas a cada 5 segundos enquanto a aba está visível:
+
+- **Fila:** o job em andamento, com o progresso em falas, e os próximos. **Traduzir vídeo** recebe um caminho absoluto, e **Cancelar** tira um job da fila ou interrompe o que está em andamento.
+- **Histórico:** o resultado de cada job e o motivo quando ele falhou ou foi pulado. Dá para **Tentar novamente**, **Remover** um item e **Limpar histórico**. Nenhuma dessas ações apaga vídeos ou legendas.
+
+Se faltar configuração, a tela lista as chaves a preencher no `config.yaml`. O mesmo está disponível pela API, abaixo.
+
+## Traduzindo um vídeo pela API
 
 ```bash
 curl -s -X POST localhost:6868/api/translations \

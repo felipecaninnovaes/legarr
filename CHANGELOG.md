@@ -7,6 +7,7 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 <!-- Seções possíveis: Added, Changed, Deprecated, Removed, Fixed, Security -->
 
 ### Added
+- Primeira tela da UI web, **Atividade**, no visual das *arr: a Fila, com o progresso do job em andamento, e o Histórico, com o motivo de cada falha ou job pulado. Dá para traduzir um vídeo pelo caminho, cancelar, tentar novamente, remover e limpar o histórico.
 - A fila e o histórico sobrevivem a reinícios, atualizações e quedas. Os jobs ficam em `$LEGARR_CONFIG_DIR/legarr.db` (SQLite), criado na primeira subida; o `/config` precisa estar em disco local. Um job interrompido por três quedas termina como `failed` (`interrupted`).
 - `GET /api/translations?state=active|finished` lista a fila e o histórico, com paginação.
 - `POST /api/translations/{id}/cancel` cancela um job (novo status `canceled`), e `POST /api/translations/{id}/retry` repete um que falhou, foi pulado ou foi cancelado.

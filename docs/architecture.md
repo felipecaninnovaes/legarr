@@ -24,7 +24,7 @@ Estilo hexagonal: o núcleo não importa adapters; adapters implementam portas d
 | `internal/ffmpeg` | Adapter da porta `Prober`: lista faixas (`ffprobe`) e extrai SRT/ASS (`ffmpeg`) | binários no `PATH` |
 | `internal/openai` | Adapter da porta `Translator`: API *chat completions* compatível com OpenAI | provedor HTTP |
 | `cmd/legarr` | Carrega a configuração, liga adapters e núcleo, inicia o worker; `legarr healthcheck` consulta `GET /api/health` em `LEGARR_ADDR` (usado pelo `HEALTHCHECK` da imagem) | todos |
-| `web/` | UI React; o build vai para `web/dist`, embutido via `go:embed` | API |
+| `web/` | UI React em pt-BR, com a seção Atividade (Fila e Histórico); o build vai para `web/dist`, embutido via `go:embed`. Consulta a API a cada 5 s só com a aba visível (`usePolling`); rotas próprias pela History API (`router.ts`); traduz os códigos de `reason` (`activity/reasons.ts`), então um código novo no núcleo pede um texto ali | API |
 | porta `MediaLibrary` *(prevista)* | Listar séries e filmes (varredura da biblioteca) | adapters Sonarr e Radarr |
 | `internal/sqlite` | Implementa a porta `Store` em `$LEGARR_CONFIG_DIR/legarr.db`: abertura com trava exclusiva, migrações e consultas. Só ele conhece o driver e o SQL ([ADR 0008](adr/0008-sqlite-driver-and-migrations.md)) | `modernc.org/sqlite` |
 

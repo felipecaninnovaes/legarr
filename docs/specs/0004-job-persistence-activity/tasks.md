@@ -90,7 +90,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `HistoryPage.test.tsx` (CA26, CA27, CA30, página além do fim volta à última), `reasons.test.ts` (CA25)
   - Verificar: `just test web/src/activity/HistoryPage.test.tsx web/src/activity/reasons.test.ts`
 
-- [ ] **T15** — Documentação do PR 2 e conferência no navegador
+- [x] **T15** — Documentação do PR 2 e conferência no navegador
   - Requisitos: definição de pronto
   - Arquivos: `README.md`, `CHANGELOG.md`, `docs/architecture.md`
   - Teste: conferência manual da UI embutida (`just build`), com teclado e recarregando cada rota
