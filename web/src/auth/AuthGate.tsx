@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { type AuthStatus, api, onUnauthorized } from "../api";
+import { ApiError, type AuthStatus, api, onUnauthorized } from "../api";
 import { FormError } from "../layout/Field";
 import { errorMessage } from "../messages";
 import { AuthPage } from "./AuthPage";
@@ -47,7 +47,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
       failure = e as Error;
     }
     if (asked !== version.current) return;
-    if (next) setCurrent(next);
+    // A 401 here comes from a proxy: the login of legarr would not help.
+    if (next || (failure instanceof ApiError && failure.status === 401))
+      setCurrent(next);
     setError(failure);
   }, []);
 

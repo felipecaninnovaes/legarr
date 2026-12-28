@@ -131,4 +131,26 @@ describe("AuthGate", () => {
     );
     expect(screen.queryByLabelText("Senha")).not.toBeInTheDocument();
   });
+
+  it("does not keep asking when a proxy answers 401 to everything", async () => {
+    vi.useFakeTimers();
+    let expired = false;
+    const calls = fakeApi(({ url }) => {
+      if (expired) return { status: 401, body: {} };
+      return url === "/api/auth/status"
+        ? { body: { state: "authenticated", username: "ana" } }
+        : page([]);
+    });
+    open("/activity/queue");
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expired = true; // the session of the proxy, not of legarr
+    const before = calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    // One poll and one question about the state.
+    expect(calls.length - before).toBeLessThanOrEqual(2);
+    expect(screen.getByRole("alert")).toHaveTextContent("HTTP 401");
+    expect(
+      screen.getByRole("button", { name: "Tentar de novo" }),
+    ).toBeInTheDocument();
+  });
 });

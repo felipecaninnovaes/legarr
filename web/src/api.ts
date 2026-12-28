@@ -71,6 +71,7 @@ export function onUnauthorized(listener: () => void): () => void {
 }
 
 const LOGIN = "/auth/login";
+const STATUS = "/auth/status";
 
 async function request<T>(
   method: string,
@@ -83,8 +84,10 @@ async function request<T>(
   } catch {
     throw new ApiError("Não foi possível conectar ao legarr.", 0);
   }
-  // The login answers 401 to a wrong password, not to a lost session.
-  if (res.status === 401 && path !== LOGIN) {
+  // The login answers 401 to a wrong password, not to a lost session. The
+  // status never does, but a proxy with its own login may: the listeners ask
+  // for the status, so telling them would never end.
+  if (res.status === 401 && path !== LOGIN && path !== STATUS) {
     for (const listener of unauthorized) listener();
   }
   if (res.status === 204) return undefined as T;
@@ -131,7 +134,7 @@ export const api = {
   remove: (id: string) => request<void>("DELETE", at(id)),
   clearHistory: () => request<{ deleted: number }>("DELETE", jobs),
 
-  authStatus: () => request<AuthStatus>("GET", "/auth/status"),
+  authStatus: () => request<AuthStatus>("GET", STATUS),
   setup: (username: string, password: string) =>
     request<AuthStatus>("POST", "/auth/setup", json({ username, password })),
   login: (username: string, password: string) =>
