@@ -168,4 +168,27 @@ describe("QueuePage", () => {
     expect(calls.at(-1)?.url).toContain("state=active&page=2");
     expect(pager.getByRole("button", { name: "Próxima" })).toBeDisabled();
   });
+
+  // legarr may go down before it saves the cancel, and run the job again.
+  it("offers to cancel again when the job does not stop", async () => {
+    vi.useFakeTimers();
+    try {
+      fakeApi(({ method }) =>
+        method === "GET" ? page([running]) : { status: 202, body: running },
+      );
+      render(<QueuePage />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      const button = screen.getByRole("button", {
+        name: "Cancelar running.mkv",
+      });
+      fireEvent.click(button);
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(button).toBeDisabled();
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(button).toBeEnabled();
+      expect(screen.getByText("Traduzindo")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

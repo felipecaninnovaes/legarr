@@ -25,7 +25,7 @@ import { useJobs } from "./useJobs";
 
 export function HistoryPage() {
   const { data, error, refresh, setPage } = useJobs("finished");
-  const { run, ...action } = useAction(refresh);
+  const { run, busy, ...action } = useAction(refresh);
   const [confirming, setConfirming] = useState(false);
 
   const retry = (job: Job) =>
@@ -77,11 +77,17 @@ export function HistoryPage() {
           {job.status !== "done" && (
             <JobButton
               job={job}
+              busy={busy}
               label="Tentar novamente"
               onClick={() => retry(job)}
             />
           )}
-          <JobButton job={job} label="Remover" onClick={() => remove(job)} />
+          <JobButton
+            job={job}
+            busy={busy}
+            label="Remover"
+            onClick={() => remove(job)}
+          />
         </div>
       ),
     },

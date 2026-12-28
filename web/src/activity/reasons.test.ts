@@ -58,6 +58,16 @@ it.each([
     "Falhou",
     "sem resposta da *arr (timeout)",
   ],
+  [
+    { status: "failed", reason: 'request_failed: unknown instance "tv"' },
+    "Falhou",
+    "a instância não está mais no config.yaml",
+  ],
+  [
+    { status: "failed", reason: "request_failed: no instance is configured" },
+    "Falhou",
+    "a instância não está mais no config.yaml",
+  ],
   [{ status: "failed", reason: "brand_new" }, "Falhou", "brand_new"],
 ] as const)("describeRescan(%j)", (rescan, text, detail) => {
   expect(describeRescan(rescan)).toEqual({ text, detail });

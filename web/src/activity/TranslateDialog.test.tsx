@@ -86,6 +86,26 @@ describe("TranslateDialog", () => {
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
 
+  it("says in Portuguese that legarr is not configured", async () => {
+    fakeApi(({ method }) =>
+      method === "GET"
+        ? page([])
+        : {
+            status: 503,
+            body: {
+              error:
+                "legarr is not configured: fill in the missing settings in config.yaml and restart",
+              missing: ["media_roots"],
+            },
+          },
+    );
+    type(await open(), "/x.mkv");
+    submit();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "O legarr ainda não está configurado. Complete o config.yaml e reinicie.",
+    );
+  });
+
   it("closes without sending", async () => {
     const calls = fakeApi(() => page([]));
     await open();

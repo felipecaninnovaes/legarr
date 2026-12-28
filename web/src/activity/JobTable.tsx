@@ -87,23 +87,29 @@ export function DateTime({ value }: { value: string }) {
   );
 }
 
+type JobButtonProps = {
+  job: Job;
+  label: string;
+  onClick: () => void;
+  /** An action is under way; the button keeps the focus but does nothing. */
+  busy: boolean;
+  disabled?: boolean;
+};
+
 /** A button for one job, whose accessible name says which. */
 export function JobButton({
   job,
   label,
   onClick,
+  busy,
   disabled,
-}: {
-  job: Job;
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
+}: JobButtonProps) {
   return (
     <button
       type="button"
       className={styles.button}
       aria-label={`${label} ${fileName(job)}`}
+      aria-disabled={busy}
       onClick={onClick}
       disabled={disabled}
     >

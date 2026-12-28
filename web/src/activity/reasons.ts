@@ -54,6 +54,12 @@ function rescanReason(reason: string): string {
     case "http_status":
       return `a *arr respondeu ${detail}`;
     case "request_failed":
+      if (
+        detail?.startsWith("unknown instance") ||
+        detail === "no instance is configured"
+      ) {
+        return "a instância não está mais no config.yaml";
+      }
       return `sem resposta da *arr (${detail})`;
     default:
       return reason;

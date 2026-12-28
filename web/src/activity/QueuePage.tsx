@@ -17,9 +17,13 @@ import { TranslateDialog } from "./TranslateDialog";
 import { useAction } from "./useAction";
 import { useJobs } from "./useJobs";
 
+// A canceled job stops well before this. If it is still there, legarr went
+// down before saving the cancel and started it over.
+const CANCEL_TIMEOUT = 15_000;
+
 export function QueuePage() {
   const { data, error, refresh, setPage } = useJobs("active");
-  const { run, ...action } = useAction(refresh);
+  const { run, busy, ...action } = useAction(refresh);
   // A running job takes a moment to stop after it is canceled.
   const [canceling, setCanceling] = useState<ReadonlySet<string>>(new Set());
 
@@ -28,7 +32,14 @@ export function QueuePage() {
   const cancel = (job: Job) =>
     run(async () => {
       const { status } = await api.cancel(job.id);
-      if (status === "running") setCanceling((ids) => new Set(ids).add(job.id));
+      if (status === "running") {
+        setCanceling((ids) => new Set(ids).add(job.id));
+        setTimeout(() => {
+          setCanceling(
+            (ids) => new Set([...ids].filter((id) => id !== job.id)),
+          );
+        }, CANCEL_TIMEOUT);
+      }
       return undefined;
     });
 
@@ -54,6 +65,7 @@ export function QueuePage() {
       cell: (job) => (
         <JobButton
           job={job}
+          busy={busy}
           label="Cancelar"
           onClick={() => cancel(job)}
           disabled={canceling.has(job.id)}

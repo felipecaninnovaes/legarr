@@ -30,6 +30,10 @@ const texts: [start: string, text: string][] = [
     "O legarr recusou a origem desta página. Confira o cabeçalho Host no proxy reverso.",
   ],
   [
+    "legarr is not configured",
+    "O legarr ainda não está configurado. Complete o config.yaml e reinicie.",
+  ],
+  [
     "unknown Host",
     "O legarr não reconhece este endereço. Inclua-o em LEGARR_ALLOWED_HOSTS.",
   ],

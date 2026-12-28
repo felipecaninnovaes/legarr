@@ -202,4 +202,31 @@ describe("HistoryPage", () => {
       screen.getByRole("button", { name: "Limpar histórico" }),
     ).toBeDisabled();
   });
+
+  it("a double click acts once, even if the next row moves under it", async () => {
+    let jobs = [done, failed];
+    const calls = fakeApi(({ method, url }) => {
+      if (method === "GET") return page(jobs);
+      jobs = jobs.filter((j) => !url.endsWith(j.id));
+      return { status: 204 };
+    });
+    render(<HistoryPage />);
+    const button = await screen.findByRole("button", {
+      name: "Remover done.mkv",
+    });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(screen.queryByText("done.mkv")).not.toBeInTheDocument(),
+    );
+    const next = screen.getByRole("button", { name: "Remover failed.mkv" });
+    fireEvent.click(next);
+    expect(actions(calls)).toEqual(["DELETE /api/translations/d1"]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await waitFor(() => expect(next).toHaveAttribute("aria-disabled", "false"));
+    fireEvent.click(next);
+    await screen.findByText("O histórico está vazio.");
+    expect(actions(calls)).toHaveLength(2);
+  });
 });
