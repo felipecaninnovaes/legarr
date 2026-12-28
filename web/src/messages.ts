@@ -1,7 +1,25 @@
-import { ApiError } from "../api";
+import { ApiError } from "./api";
 
 // Texts the API answers in English, by their exact start.
 const texts: [start: string, text: string][] = [
+  ["wrong username or password", "Usuário ou senha incorretos."],
+  ["wrong current password", "A senha atual está incorreta."],
+  ["login required", "Sua sessão terminou. Entre de novo."],
+  [
+    "too many wrong passwords",
+    "Muitas senhas erradas. Espere um minuto e tente de novo.",
+  ],
+  ["an account already exists", "A conta já foi criada."],
+  [
+    "the account can only be created from the local network",
+    "A conta só pode ser criada a partir da rede local. Abra o legarr pelo IP do servidor, por exemplo http://192.168.0.10:6868, em um aparelho da mesma rede.",
+  ],
+  [
+    "invalid account: username",
+    "O usuário precisa ter de 1 a 64 caracteres, sem espaços nas pontas.",
+  ],
+  ["invalid account: password", "A senha precisa ter de 8 a 128 caracteres."],
+  ["invalid account: nothing to change", "Não há nada para mudar."],
   ["file not found", "arquivo não encontrado"],
   ["path is outside the media roots", "o caminho está fora de media_roots"],
   ["path must be absolute", "o caminho precisa ser absoluto"],
@@ -50,6 +68,10 @@ export function errorMessage(e: unknown): string {
   if (!(e instanceof ApiError)) return "Erro inesperado na interface.";
   if (e.message.startsWith(INVALID_PATH)) {
     return `Caminho recusado: ${translateMessage(e.message.slice(INVALID_PATH.length))}.`;
+  }
+  if (e.retryAfter) {
+    const unit = e.retryAfter === 1 ? "segundo" : "segundos";
+    return `Muitas senhas erradas. Tente de novo em ${e.retryAfter} ${unit}.`;
   }
   return translateMessage(e.message);
 }

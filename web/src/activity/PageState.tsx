@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ApiError, type JobPage } from "../api";
-import { errorMessage } from "./messages";
+import { errorMessage } from "../messages";
 import styles from "./PageState.module.css";
 
 type Props = {

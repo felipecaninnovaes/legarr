@@ -1,5 +1,6 @@
-import { ApiError, api } from "./api";
+import { ApiError, api, onUnauthorized } from "./api";
 import { fakeApi, job, page } from "./fakeApi";
+import { errorMessage } from "./messages";
 
 const failure = (promise: Promise<unknown>) =>
   promise.then(
@@ -79,5 +80,71 @@ describe("api", () => {
       status: 0,
       message: "Não foi possível conectar ao legarr.",
     });
+  });
+
+  it("calls the authentication routes", async () => {
+    const calls = fakeApi(() => ({ body: {} }));
+    await api.authStatus();
+    await api.setup("ana", "p");
+    await api.login("ana", "p");
+    await api.logout();
+    await api.logoutAll();
+    await api.changeAccount({ current_password: "p", username: "bia" });
+    await api.apiKey();
+    await api.renewApiKey();
+    const account = { username: "ana", password: "p" };
+    expect(calls).toEqual([
+      { method: "GET", url: "/api/auth/status" },
+      { method: "POST", url: "/api/auth/setup", body: account },
+      { method: "POST", url: "/api/auth/login", body: account },
+      { method: "POST", url: "/api/auth/logout" },
+      { method: "POST", url: "/api/auth/logout-all" },
+      {
+        method: "PUT",
+        url: "/api/auth/account",
+        body: { current_password: "p", username: "bia" },
+      },
+      { method: "GET", url: "/api/auth/api-key" },
+      { method: "POST", url: "/api/auth/api-key/renew" },
+    ]);
+  });
+
+  it("tells when the session is over, but not on a wrong password", async () => {
+    fakeApi(() => ({ status: 401, body: { error: "login required" } }));
+    const listener = vi.fn();
+    const stop = onUnauthorized(listener);
+    await failure(api.login("ana", "wrong"));
+    expect(listener).not.toHaveBeenCalled();
+    await failure(api.list("active", 1));
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
+    await failure(api.list("active", 1));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("CA22: tells how long to wait after too many wrong passwords", async () => {
+    fakeApi(() => ({
+      status: 429,
+      headers: { "Retry-After": "42" },
+      body: { error: "too many wrong passwords: try again later" },
+    }));
+    const e = await failure(api.login("ana", "p"));
+    expect(e.retryAfter).toBe(42);
+    expect(errorMessage(e)).toBe(
+      "Muitas senhas erradas. Tente de novo em 42 segundos.",
+    );
+  });
+
+  it.each([
+    "wrong username or password",
+    "wrong current password",
+    "login required",
+    "an account already exists",
+    "the account can only be created from the local network",
+    "invalid account: username must have 1 to 64 characters and no spaces at the ends",
+    "invalid account: password must have 8 to 128 characters",
+    "invalid account: nothing to change",
+  ])("has a text in pt-BR for %j", (message) => {
+    expect(errorMessage(new ApiError(message, 400))).not.toContain(message);
   });
 });

@@ -48,7 +48,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 
 ## PR 2 — UI e exigência do login
 
-- [ ] **T8** — Cliente da API: rotas de autenticação, aviso de `401` e `Retry-After`
+- [x] **T8** — Cliente da API: rotas de autenticação, aviso de `401` e `Retry-After`
   - Requisitos: R12, R18, R20
   - Arquivos: `web/src/{api.ts,fakeApi.ts}`, `web/src/activity/messages.ts` → `web/src/messages.ts`, testes
   - Teste: `api.test.ts` (`401` avisa, exceto no login; espera do `429`), textos em pt-BR das mensagens novas
