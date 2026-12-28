@@ -62,6 +62,8 @@ Abra `http://localhost:6868`. A seção **Atividade** tem duas telas, que se atu
 
 Se faltar configuração, a tela lista as chaves a preencher no `config.yaml`. O mesmo está disponível pela API, abaixo.
 
+O legarr não abre dentro de um iframe (por exemplo, em painéis como o Organizr), para que outro site não induza cliques nos botões. Use um link comum.
+
 ## Traduzindo um vídeo pela API
 
 ```bash

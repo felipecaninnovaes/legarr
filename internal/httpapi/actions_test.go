@@ -256,7 +256,7 @@ func TestHost(t *testing.T) {
 	}
 	for _, host := range []string{
 		"192.168.0.10:6868", "10.0.0.2", "[::1]:6868", "[fd00::1]", "localhost:6868", "legarr:6868", "NAS",
-		"nas.local:6868", "nas.lan", "nas.home.arpa", "legarr.example.org", "LEGARR.example.org.:443",
+		"nas.local:6868", "nas.lan", "nas.home", "nas.internal", "nas.localdomain", "nas.localhost", "nas.home.arpa", "legarr.example.org", "LEGARR.example.org.:443",
 	} {
 		if rec := do(http.MethodGet, "/api/translations/f1", host); rec.Code != http.StatusOK {
 			t.Errorf("Host %s = %d %s", host, rec.Code, rec.Body)

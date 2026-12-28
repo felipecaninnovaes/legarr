@@ -100,3 +100,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 <!-- T#: o que mudou em relação ao plano e por quê -->
 - T8: a revisão de segurança levou à checagem do `Host` (R15, CA31) em `internal/httpapi/host.go`, com a variável `LEGARR_ALLOWED_HOSTS`.
 - T2: `Open` também recusa um arquivo de 1 a 99 bytes, que o SQLite poderia tratar como vazio e sobrescrever.
+- T10: a revisão de segurança levou ao bloqueio de iframe (R15, CA32) em `internal/httpapi/server.go`.

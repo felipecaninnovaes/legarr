@@ -53,7 +53,18 @@ func NewHandler(o Options) http.Handler {
 	mux.HandleFunc("POST /api/webhooks/{name}", newWebhooksHandler(t, o.Instances).receive)
 	mux.HandleFunc("/api/", http.NotFound)
 	mux.Handle("/", spaHandler(o.Static))
-	return mux
+	return denyFraming(mux)
+}
+
+// denyFraming keeps other sites from showing legarr in a frame, where they
+// could trick someone into clicking its buttons: the requests would come
+// from legarr's own page and pass the origin check.
+func denyFraming(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+		w.Header().Set("X-Frame-Options", "DENY") // older browsers
+		next.ServeHTTP(w, r)
+	})
 }
 
 func handleHealth(w http.ResponseWriter, _ *http.Request) {
