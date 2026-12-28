@@ -1,4 +1,9 @@
+.reason {
+  min-width: 200px;
+}
+
 .detail {
+  min-width: 110px;
   max-width: 420px;
   color: var(--muted);
   font-size: 12px;

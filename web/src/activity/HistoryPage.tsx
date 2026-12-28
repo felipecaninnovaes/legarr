@@ -52,10 +52,14 @@ export function HistoryPage() {
     {
       header: "Motivo",
       cell: (job) =>
-        job.reason && <Described {...describeReason(job.reason)} />,
+        job.reason && (
+          <div className={styles.reason}>
+            <Described {...describeReason(job.reason)} />
+          </div>
+        ),
     },
     {
-      header: "Origem da legenda",
+      header: "Idioma",
       cell: (job) => job.source && languageName(job.source.language),
     },
     {
