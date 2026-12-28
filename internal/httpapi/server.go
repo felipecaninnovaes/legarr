@@ -30,7 +30,12 @@ func NewHandler(o Options) http.Handler {
 	mux.HandleFunc("GET /api/health", handleHealth)
 	t := translationsHandler{svc: o.Translations, missing: o.Missing}
 	mux.HandleFunc("POST /api/translations", t.create)
+	mux.HandleFunc("GET /api/translations", t.list)
+	mux.HandleFunc("DELETE /api/translations", t.clear)
 	mux.HandleFunc("GET /api/translations/{id}", t.get)
+	mux.HandleFunc("DELETE /api/translations/{id}", t.remove)
+	mux.HandleFunc("POST /api/translations/{id}/cancel", t.cancel)
+	mux.HandleFunc("POST /api/translations/{id}/retry", t.retry)
 	mux.HandleFunc("POST /api/webhooks/{name}", newWebhooksHandler(t, o.Instances).receive)
 	mux.HandleFunc("/api/", http.NotFound)
 	mux.Handle("/", spaHandler(o.Static))

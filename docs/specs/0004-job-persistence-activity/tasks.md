@@ -40,7 +40,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `actions_test.go::TestCancelQueued` (CA14), `TestCancelRunning` (CA15), `TestCancelAfterWrite`, `TestCancelFinished` (CA16), `TestRetry` (CA17, CA18), `TestDelete` (CA19, CA20), `TestListActive` (CA11)
   - Verificar: `just test internal/translation`
 
-- [ ] **T7** — `httpapi`: listagem e ações
+- [x] **T7** — `httpapi`: listagem e ações
   - Requisitos: R10, R11, R12, R13, R14
   - Arquivos: `internal/httpapi/{server.go,translations.go,list_test.go,actions_test.go}`
   - Teste: `list_test.go::TestList` (CA11, CA12), `TestListInvalid` (CA13); `actions_test.go::TestCancel`, `TestRetry`, `TestDelete` (CA14–CA20), `TestUnknownID` e `TestUnconfigured` (CA21)
