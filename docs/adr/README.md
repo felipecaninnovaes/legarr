@@ -11,3 +11,4 @@ Decisões difíceis de reverter, com contexto e alternativas. Crie com `/adr`. M
 | [0005](0005-arr-instances-in-config-file.md) | Instâncias do Sonarr/Radarr só no `config.yaml`, com token de webhook por instância | aceito |
 | [0006](0006-docker-image-distribution.md) | Imagem Docker no GHCR: tags, entrypoint com `PUID`/`PGID` e scan com Trivy | aceito |
 | [0007](0007-linear-history-rebase-merge.md) | Histórico linear: merge por rebase, sem squash | aceito |
+| [0008](0008-sqlite-driver-and-migrations.md) | SQLite com `modernc.org/sqlite` e migrações próprias | aceito |
