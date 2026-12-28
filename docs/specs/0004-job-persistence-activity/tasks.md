@@ -78,7 +78,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `QueuePage.test.tsx` (CA24, CA30, paginação, nomes acessíveis)
   - Verificar: `just test web/src/activity/QueuePage.test.tsx`
 
-- [ ] **T13** — Formulário Traduzir vídeo
+- [x] **T13** — Formulário Traduzir vídeo
   - Requisitos: R19, R22
   - Arquivos: `web/src/activity/TranslateDialog.tsx`, `web/src/test-setup.ts`, testes
   - Teste: `TranslateDialog.test.tsx` (CA28)

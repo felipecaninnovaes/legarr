@@ -13,6 +13,7 @@ import {
 import { Pager } from "./Pager";
 import { PageState } from "./PageState";
 import styles from "./QueuePage.module.css";
+import { TranslateDialog } from "./TranslateDialog";
 import { useAction } from "./useAction";
 import { useJobs } from "./useJobs";
 
@@ -21,6 +22,8 @@ export function QueuePage() {
   const { run, ...action } = useAction(refresh);
   // A running job takes a moment to stop after it is canceled.
   const [canceling, setCanceling] = useState<ReadonlySet<string>>(new Set());
+
+  const [translating, setTranslating] = useState(false);
 
   const cancel = (job: Job) =>
     run(async () => {
@@ -60,7 +63,23 @@ export function QueuePage() {
   ];
 
   return (
-    <Page title="Fila">
+    <Page
+      title="Fila"
+      actions={
+        <button
+          type="button"
+          className="primary"
+          onClick={() => setTranslating(true)}
+        >
+          Traduzir vídeo
+        </button>
+      }
+    >
+      <TranslateDialog
+        open={translating}
+        onClose={() => setTranslating(false)}
+        onAccepted={refresh}
+      />
       <PageState
         data={data}
         error={error}
