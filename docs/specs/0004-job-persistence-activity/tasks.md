@@ -60,7 +60,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 
 ## PR 2 — UI de Atividade
 
-- [ ] **T10** — Estrutura visual, tema e rotas
+- [x] **T10** — Estrutura visual, tema e rotas
   - Requisitos: R16, R22
   - Arquivos: `web/src/{App.tsx,router.ts,theme.css}`, `web/src/layout/*`, `web/tsconfig.json`, testes
   - Teste: `App.test.tsx` (CA23: `/`, `/activity/history` direto, navegação, voltar)
