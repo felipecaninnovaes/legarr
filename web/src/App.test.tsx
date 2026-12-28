@@ -43,6 +43,15 @@ describe("App", () => {
     expect(document.title).toBe("Histórico - legarr");
   });
 
+  it("opens the security settings", async () => {
+    await open("/settings/security");
+    expect(heading("Segurança")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Segurança" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
   it("accepts a trailing slash", async () => {
     await open("/activity/history/");
     expect(heading("Histórico")).toBeInTheDocument();

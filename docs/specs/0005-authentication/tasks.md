@@ -66,13 +66,13 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
   - Teste: `SetupPage.test.tsx` (CA20; `409` leva ao login)
   - Verificar: `just test web/src/auth/SetupPage.test.tsx`
 
-- [ ] **T11** — Configurações → Segurança: usuário e senha
+- [x] **T11** — Configurações → Segurança: usuário e senha
   - Requisitos: R14, R19, R20
   - Arquivos: `web/src/settings/{SecurityPage,AccountForm}.tsx`, `web/src/{App.tsx,layout/Layout.tsx}`, testes
   - Teste: `AccountForm.test.tsx` (senha atual errada não leva ao login, confirmação diferente não envia, sucesso anunciado), `App.test.tsx` (rota e menu)
   - Verificar: `just test web/src/settings/AccountForm.test.tsx web/src/App.test.tsx`
 
-- [ ] **T12** — Segurança: API key e Sair de todos os dispositivos
+- [x] **T12** — Segurança: API key e Sair de todos os dispositivos
   - Requisitos: R11, R16, R19, R20
   - Arquivos: `web/src/settings/{ApiKey,Sessions}.tsx`, `web/src/activity/ConfirmDialog.tsx` → `web/src/layout/`, testes
   - Teste: `ApiKey.test.tsx`, `Sessions.test.tsx` (CA23; cópia com e sem `navigator.clipboard`)
@@ -94,3 +94,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 <!-- T#: o que mudou em relação ao plano e por quê -->
 - T5: `Cache-Control: no-store` vale para toda resposta JSON, e não só para `/api/auth`, porque sai de `writeJSON`.
 - T9 e T10: um commit só, porque o `AuthGate` importa as duas telas.
+- T11 e T12: um commit só, porque as três partes formam a tela Segurança.

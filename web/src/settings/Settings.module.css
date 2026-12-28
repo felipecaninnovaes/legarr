@@ -1,0 +1,23 @@
+.section {
+  max-width: 480px;
+  margin-bottom: 32px;
+}
+
+.section h2 {
+  margin: 0 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notice {
+  margin: 12px 0 0;
+  color: var(--success);
+}
