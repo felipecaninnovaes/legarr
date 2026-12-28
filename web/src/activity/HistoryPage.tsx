@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, type Job } from "../api";
 import { Page } from "../layout/Page";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog } from "../layout/ConfirmDialog";
 import styles from "./HistoryPage.module.css";
 import {
   type Column,

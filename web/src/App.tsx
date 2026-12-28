@@ -1,16 +1,20 @@
 import { useEffect } from "react";
 import { HistoryPage } from "./activity/HistoryPage";
 import { QueuePage } from "./activity/QueuePage";
+import { AuthGate } from "./auth/AuthGate";
 import { Layout } from "./layout/Layout";
 import { Link } from "./layout/Link";
 import { Page } from "./layout/Page";
 import { navigate, usePath } from "./router";
+import { SecurityPage } from "./settings/SecurityPage";
 
 export function App() {
   return (
-    <Layout>
-      <Route />
-    </Layout>
+    <AuthGate>
+      <Layout>
+        <Route />
+      </Layout>
+    </AuthGate>
   );
 }
 
@@ -23,6 +27,8 @@ function Route() {
       return <QueuePage />;
     case "/activity/history":
       return <HistoryPage />;
+    case "/settings/security":
+      return <SecurityPage />;
     default:
       return (
         <Page title="Página não encontrada">

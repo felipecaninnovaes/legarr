@@ -7,6 +7,8 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 <!-- Seções possíveis: Added, Changed, Deprecated, Removed, Fixed, Security -->
 
 ### Added
+- Login: no primeiro acesso, a UI pede para criar um usuário e uma senha, o que só é aceito a partir da rede local. A sessão dura 30 dias sem uso e sobrevive a reinícios.
+- Configurações → **Segurança**: troca de usuário e senha, API key (ver, copiar e renovar) e **Sair de todos os dispositivos**.
 - `legarr reset-auth` recupera o acesso: apaga a conta e as sessões na próxima subida, sem perder a fila, o histórico nem a API key.
 - Cada falha de login gera uma linha estável no log, com o IP, que serve ao fail2ban.
 - Primeira tela da UI web, **Atividade**, no visual das *arr: a Fila, com o progresso do job em andamento, e o Histórico, com o motivo de cada falha ou job pulado. Dá para traduzir um vídeo pelo caminho, cancelar, tentar novamente, remover e limpar o histórico.
@@ -16,6 +18,7 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 - `DELETE /api/translations/{id}` remove um job terminado, e `DELETE /api/translations` limpa o histórico. Vídeos e legendas não são tocados.
 
 ### Changed
+- **Incompatível:** `/api/translations` exige login ou a API key no cabeçalho `X-Api-Key`; sem isso, responde `401`. **Ao atualizar:** faça um backup do `/config`, abra a UI pela rede local, crie a conta e inclua nos scripts a chave de Configurações → Segurança. O webhook do Sonarr e do Radarr não muda.
 - O banco ganha tabelas novas na primeira subida. Faça um backup do `/config` antes de atualizar: para voltar a uma versão anterior, é preciso restaurá-lo.
 - O caminho do vídeo é validado de novo quando chega a vez do job. Se não valer mais, o job termina como `failed` (`invalid_path`).
 

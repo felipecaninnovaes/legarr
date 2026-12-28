@@ -30,6 +30,7 @@ type Auth interface {
 	Logout(ctx context.Context, token string) error
 	LogoutAll(ctx context.Context) error
 	ChangeAccount(ctx context.Context, ip netip.Addr, token, current string, c auth.Change) error
+	CheckAPIKey(ctx context.Context, key string) (bool, error)
 	APIKey(ctx context.Context) (string, error)
 	RenewAPIKey(ctx context.Context) (string, error)
 }
@@ -43,6 +44,9 @@ func (h authHandler) require(level access, next http.HandlerFunc) http.HandlerFu
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		ok, err := h.hasSession(w, r)
+		if key := r.Header.Get("X-Api-Key"); !ok && err == nil && key != "" && level == accessSessionOrKey && h.auth != nil {
+			ok, err = h.auth.CheckAPIKey(r.Context(), key)
+		}
 		if err != nil {
 			writeAuthError(w, "check the credential", err)
 			return

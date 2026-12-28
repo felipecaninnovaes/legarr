@@ -1,5 +1,5 @@
 import type { Job } from "../api";
-import { translateMessage } from "./messages";
+import { translateMessage } from "../messages";
 
 export type Description = { text: string; detail?: string };
 

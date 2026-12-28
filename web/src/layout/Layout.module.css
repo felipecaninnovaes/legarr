@@ -60,6 +60,7 @@
   .sidebar nav,
   .links {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
   }
 
@@ -69,7 +70,7 @@
   }
 
   .link {
-    padding: 10px 14px;
+    padding: 10px 9px;
     border-left: 0;
   }
 }

@@ -1,7 +1,11 @@
 import { vi } from "vitest";
 import type { Job, JobPage } from "./api";
 
-type Reply = { status?: number; body?: unknown };
+type Reply = {
+  status?: number;
+  body?: unknown;
+  headers?: Record<string, string>;
+};
 type Call = { method: string; url: string; body?: unknown };
 
 /**
@@ -16,9 +20,10 @@ export function fakeApi(
     const call: Call = { method: init.method ?? "GET", url };
     if (typeof init.body === "string") call.body = JSON.parse(init.body);
     calls.push(call);
-    const { status = 200, body } = await handle(call);
+    const { status = 200, body, headers } = await handle(call);
     return new Response(body === undefined ? null : JSON.stringify(body), {
       status,
+      headers,
     });
   });
   return calls;

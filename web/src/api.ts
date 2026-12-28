@@ -43,10 +43,35 @@ export class ApiError extends Error {
     readonly status: number,
     /** Settings to fill in config.yaml; only while legarr is unconfigured. */
     readonly missing?: string[],
+    /** Seconds to wait after too many wrong passwords. */
+    readonly retryAfter?: number,
   ) {
     super(message);
   }
 }
+
+/** What the UI has to show: the first access, the login or the pages. */
+export type AuthStatus = {
+  state: "setup" | "login" | "authenticated";
+  username?: string;
+};
+
+export type AccountChange = {
+  current_password: string;
+  username?: string;
+  password?: string;
+};
+
+const unauthorized = new Set<() => void>();
+
+/** Calls listener when legarr answers that the session is over. */
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorized.add(listener);
+  return () => unauthorized.delete(listener);
+}
+
+const LOGIN = "/auth/login";
+const STATUS = "/auth/status";
 
 async function request<T>(
   method: string,
@@ -55,9 +80,15 @@ async function request<T>(
 ): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api/translations${path}`, { ...options, method });
+    res = await fetch(`/api${path}`, { ...options, method });
   } catch {
     throw new ApiError("Não foi possível conectar ao legarr.", 0);
+  }
+  // The login answers 401 to a wrong password, not to a lost session. The
+  // status never does, but a proxy with its own login may: the listeners ask
+  // for the status, so telling them would never end.
+  if (res.status === 401 && path !== LOGIN && path !== STATUS) {
+    for (const listener of unauthorized) listener();
   }
   if (res.status === 204) return undefined as T;
   let body: unknown;
@@ -76,27 +107,43 @@ async function request<T>(
       error ?? `Erro do servidor (HTTP ${res.status}).`,
       res.status,
       missing,
+      Number(res.headers.get("Retry-After")) || undefined,
     );
   }
   return body as T;
 }
 
-const at = (id: string) => `/${encodeURIComponent(id)}`;
+const json = (body: unknown): RequestInit => ({
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+const jobs = "/translations";
+const at = (id: string) => `${jobs}/${encodeURIComponent(id)}`;
 
 export const api = {
   list: (state: "active" | "finished", page: number, signal?: AbortSignal) =>
     request<JobPage>(
       "GET",
-      `?state=${state}&page=${page}&page_size=${PAGE_SIZE}`,
+      `${jobs}?state=${state}&page=${page}&page_size=${PAGE_SIZE}`,
       { signal },
     ),
-  translate: (path: string) =>
-    request<Job>("POST", "", {
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path }),
-    }),
+  translate: (path: string) => request<Job>("POST", jobs, json({ path })),
   cancel: (id: string) => request<Job>("POST", `${at(id)}/cancel`),
   retry: (id: string) => request<Job>("POST", `${at(id)}/retry`),
   remove: (id: string) => request<void>("DELETE", at(id)),
-  clearHistory: () => request<{ deleted: number }>("DELETE", ""),
+  clearHistory: () => request<{ deleted: number }>("DELETE", jobs),
+
+  authStatus: () => request<AuthStatus>("GET", STATUS),
+  setup: (username: string, password: string) =>
+    request<AuthStatus>("POST", "/auth/setup", json({ username, password })),
+  login: (username: string, password: string) =>
+    request<AuthStatus>("POST", LOGIN, json({ username, password })),
+  logout: () => request<void>("POST", "/auth/logout"),
+  logoutAll: () => request<void>("POST", "/auth/logout-all"),
+  changeAccount: (change: AccountChange) =>
+    request<AuthStatus>("PUT", "/auth/account", json(change)),
+  apiKey: () => request<{ api_key: string }>("GET", "/auth/api-key"),
+  renewApiKey: () =>
+    request<{ api_key: string }>("POST", "/auth/api-key/renew"),
 };

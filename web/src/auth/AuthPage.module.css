@@ -1,0 +1,31 @@
+.page {
+  display: grid;
+  min-height: 100vh;
+  place-content: center;
+  grid-template-columns: minmax(0, 360px);
+  padding: 20px;
+}
+
+.brand {
+  margin: 0;
+  padding: 16px 20px;
+  background: var(--accent-strong);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.panel {
+  padding: 20px;
+  background: var(--surface);
+}
+
+.title {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.panel button {
+  width: 100%;
+}

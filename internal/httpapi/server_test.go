@@ -34,12 +34,6 @@ func TestHealth(t *testing.T) {
 	}
 }
 
-func TestUnknownAPIRouteIsNotFound(t *testing.T) {
-	if rec := get(t, "/api/nope"); rec.Code != http.StatusNotFound {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
-	}
-}
-
 func TestSPA(t *testing.T) {
 	tests := []struct {
 		target, want string

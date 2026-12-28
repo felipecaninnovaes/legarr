@@ -48,43 +48,43 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 
 ## PR 2 — UI e exigência do login
 
-- [ ] **T8** — Cliente da API: rotas de autenticação, aviso de `401` e `Retry-After`
+- [x] **T8** — Cliente da API: rotas de autenticação, aviso de `401` e `Retry-After`
   - Requisitos: R12, R18, R20
   - Arquivos: `web/src/{api.ts,fakeApi.ts}`, `web/src/activity/messages.ts` → `web/src/messages.ts`, testes
   - Teste: `api.test.ts` (`401` avisa, exceto no login; espera do `429`), textos em pt-BR das mensagens novas
   - Verificar: `just test web/src/api.test.ts`
 
-- [ ] **T9** — `AuthGate`, tela de login e Sair
+- [x] **T9** — `AuthGate`, tela de login e Sair
   - Requisitos: R11, R18, R19 (Sair), R20
   - Arquivos: `web/src/auth/{AuthGate,LoginPage}.tsx`, `web/src/{App.tsx,layout/Layout.tsx}`, testes
   - Teste: `AuthGate.test.tsx` (CA21, CA23 Sair; servidor fora do ar oferece tentar de novo; `403` de `Host` desconhecido orienta sobre `LEGARR_ALLOWED_HOSTS`), `LoginPage.test.tsx` (CA22, `autocomplete`)
   - Verificar: `just test web/src/auth/AuthGate.test.tsx web/src/auth/LoginPage.test.tsx web/src/App.test.tsx`
 
-- [ ] **T10** — Tela de primeiro acesso
+- [x] **T10** — Tela de primeiro acesso
   - Requisitos: R4, R5, R20
   - Arquivos: `web/src/auth/SetupPage.tsx`, teste
   - Teste: `SetupPage.test.tsx` (CA20; `409` leva ao login)
   - Verificar: `just test web/src/auth/SetupPage.test.tsx`
 
-- [ ] **T11** — Configurações → Segurança: usuário e senha
+- [x] **T11** — Configurações → Segurança: usuário e senha
   - Requisitos: R14, R19, R20
   - Arquivos: `web/src/settings/{SecurityPage,AccountForm}.tsx`, `web/src/{App.tsx,layout/Layout.tsx}`, testes
   - Teste: `AccountForm.test.tsx` (senha atual errada não leva ao login, confirmação diferente não envia, sucesso anunciado), `App.test.tsx` (rota e menu)
   - Verificar: `just test web/src/settings/AccountForm.test.tsx web/src/App.test.tsx`
 
-- [ ] **T12** — Segurança: API key e Sair de todos os dispositivos
+- [x] **T12** — Segurança: API key e Sair de todos os dispositivos
   - Requisitos: R11, R16, R19, R20
   - Arquivos: `web/src/settings/{ApiKey,Sessions}.tsx`, `web/src/activity/ConfirmDialog.tsx` → `web/src/layout/`, testes
   - Teste: `ApiKey.test.tsx`, `Sessions.test.tsx` (CA23; cópia com e sem `navigator.clipboard`)
   - Verificar: `just test web/src/settings/ApiKey.test.tsx web/src/settings/Sessions.test.tsx`
 
-- [ ] **T13** — Exigir credencial em `/api/translations` e proteger `/api/` por padrão
+- [x] **T13** — Exigir credencial em `/api/translations` e proteger `/api/` por padrão
   - Requisitos: R1, R2, R15, R17
   - Arquivos: `internal/httpapi/{server.go,access_test.go}`, credencial nos testes atuais de `internal/httpapi` e `cmd/legarr`
   - Teste: `access_test.go::TestRequiresCredential` (CA1), `TestUnconfiguredHidesMissing` (CA2), `TestAPIKey` (CA3), `TestPublicRoutes` (CA4: lista fechada), `TestEitherCredential`, `TestStoreFailureDenies`; `cmd/legarr`: webhook sem conta traduz até o fim (CA10)
   - Verificar: `just test ./internal/httpapi ./cmd/legarr`
 
-- [ ] **T14** — Documentação e conferência no navegador
+- [x] **T14** — Documentação e conferência no navegador
   - Requisitos: definição de pronto
   - Arquivos: `README.md` (primeiro acesso, API key no `curl`, HTTPS, fail2ban, `reset-auth`, backup; seção "Atrás de um proxy reverso" com `LEGARR_ALLOWED_HOSTS`, `Host`, `X-Forwarded-Proto`, `X-Forwarded-For`, `X-Api-Key`, um exemplo e o aviso de que o fail2ban deve ler o log do proxy), `CHANGELOG.md` (mudança incompatível), `docs/architecture.md`
   - Teste: conferência manual com `just build`: teclado, gerenciador de senhas, cópia da chave em HTTP por IP da rede, proxy HTTPS
@@ -93,3 +93,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova.
 ## Notas de desvio
 <!-- T#: o que mudou em relação ao plano e por quê -->
 - T5: `Cache-Control: no-store` vale para toda resposta JSON, e não só para `/api/auth`, porque sai de `writeJSON`.
+- T9 e T10: um commit só, porque o `AuthGate` importa as duas telas.
+- T11 e T12: um commit só, porque as três partes formam a tela Segurança.
+- T14: conferido em um Chromium real, por HTTP no IP da rede (teclado, cópia da chave, tela estreita). Gerenciador de senhas e proxy HTTPS reais ficaram sem conferência manual.
+- Revisão: um `401` em `GET /api/auth/status` (proxy com login próprio) não reconsulta mais o estado, e o login aberto percebe o `reset-auth`. O limite por `/64` em IPv6 fica para a spec de proxies confiáveis, porque muda o R12.

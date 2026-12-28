@@ -16,6 +16,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/felipecaninnovaes/legarr/internal/auth"
 	"github.com/felipecaninnovaes/legarr/internal/config"
 	"github.com/felipecaninnovaes/legarr/internal/sqlite"
 	"github.com/felipecaninnovaes/legarr/internal/translation"
@@ -31,11 +32,22 @@ func (noTracks) Extract(context.Context, string, translation.Track) ([]byte, err
 	return nil, nil
 }
 
+const testKey = "test-api-key"
+
+// createAccount gives a an account with testKey, which request sends.
+func createAccount(t *testing.T, a *app) {
+	t.Helper()
+	if err := a.store.CreateAccount(context.Background(), auth.Account{Username: "ana"}, auth.Session{}, testKey); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func request(t *testing.T, h http.Handler, method, target, body string) (int, string) {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Api-Key", testKey)
 	req.Host = "localhost"
 	h.ServeHTTP(rec, req)
 	return rec.Code, rec.Body.String()
@@ -63,6 +75,7 @@ func TestUnconfiguredStartup(t *testing.T) {
 	if code, _ := request(t, a.handler, http.MethodGet, "/api/health", ""); code != http.StatusOK {
 		t.Errorf("health = %d", code)
 	}
+	createAccount(t, a)
 	code, body := request(t, a.handler, http.MethodPost, "/api/translations", `{"path": "/m/a.mkv"}`)
 	var resp struct{ Missing []string }
 	_ = json.Unmarshal([]byte(body), &resp)
@@ -120,6 +133,7 @@ func TestSecretNeverLeaks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	createAccount(t, a)
 	stop := runApp(t, a)
 
 	var responses []string
@@ -227,6 +241,17 @@ func TestWebhookWiredSecretsNeverLeak(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &job); err != nil || rec.Code != http.StatusAccepted {
 		t.Fatalf("webhook = %d %s", rec.Code, rec.Body)
 	}
+	// CA10 of spec 0005: nobody created the account yet, and the job goes on
+	// to its end.
+	select {
+	case got := <-calls:
+		if got != apiKey+` {"name":"RescanSeries","seriesId":42}` {
+			t.Errorf("rescan call = %q", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no rescan without an account")
+	}
+	createAccount(t, a)
 	for deadline := time.Now().Add(5 * time.Second); (job.Rescan == nil || job.Rescan.Status == "pending") && time.Now().Before(deadline); {
 		time.Sleep(5 * time.Millisecond)
 		_, body := request(t, a.handler, http.MethodGet, "/api/translations/"+job.ID, "")
@@ -235,9 +260,6 @@ func TestWebhookWiredSecretsNeverLeak(t *testing.T) {
 	}
 	if job.Status != "done" || job.Rescan == nil || job.Rescan.Status != "failed" || !strings.Contains(job.Rescan.Reason, "401") {
 		t.Fatalf("job = %+v, rescan = %+v", job, job.Rescan)
-	}
-	if got := <-calls; got != apiKey+` {"name":"RescanSeries","seriesId":42}` {
-		t.Errorf("rescan call = %q", got)
 	}
 	stop() // the worker writes to logs
 	if !strings.Contains(logs.String(), "rescan failed") {
@@ -256,9 +278,11 @@ func TestAllowedHosts(t *testing.T) {
 	dir, _ := configured(t, "http://translator.invalid")
 	a := startApp(t, dir)
 	defer func() { _ = a.close() }()
+	createAccount(t, a)
 	for host, want := range map[string]int{"other.example.org": http.StatusOK, "legarr.example.org:443": http.StatusOK, "evil.example": http.StatusForbidden} {
 		req := httptest.NewRequest(http.MethodGet, "/api/translations?state=active", nil)
 		req.Host = host
+		req.Header.Set("X-Api-Key", testKey)
 		rec := httptest.NewRecorder()
 		a.handler.ServeHTTP(rec, req)
 		if rec.Code != want {

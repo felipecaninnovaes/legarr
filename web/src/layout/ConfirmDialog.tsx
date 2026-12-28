@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Dialog, DialogButtons } from "../layout/Dialog";
+import { Dialog, DialogButtons } from "./Dialog";
 
 type Props = {
   title: string;

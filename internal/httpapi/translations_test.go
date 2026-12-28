@@ -113,7 +113,7 @@ func newAPIWithStore(t *testing.T, st translation.Store, r translation.JobRunner
 	done := make(chan struct{})
 	go func() { svc.Run(ctx); close(done) }()
 	t.Cleanup(func() { cancel(); <-done })
-	return api{handler: NewHandler(Options{AllowedHosts: testHosts, Static: testFS, Translations: svc}), media: media, svc: svc}
+	return api{handler: loggedIn(t, Options{AllowedHosts: testHosts, Static: testFS, Translations: svc}), media: media, svc: svc}
 }
 
 func (a api) do(t *testing.T, method, target, body string) (int, jobBody) {
@@ -270,7 +270,7 @@ func TestStoreFailure(t *testing.T) {
 		t.Errorf("POST = %d %+v", code, body)
 	}
 
-	a.handler = NewHandler(Options{AllowedHosts: testHosts, Static: testFS, Translations: a.svc, Instances: []Instance{{
+	a.handler = loggedIn(t, Options{AllowedHosts: testHosts, Static: testFS, Translations: a.svc, Instances: []Instance{{
 		Name: "tv", Type: arr.Sonarr, Token: "tv-token", PathMappings: []arr.PathMapping{{From: "/data", To: a.media}},
 	}}})
 	rec := httptest.NewRecorder()
@@ -290,7 +290,7 @@ func TestStoreFailure(t *testing.T) {
 // CA25 (API side): unconfigured → 503 listing what is missing; health is fine.
 func TestUnconfigured503(t *testing.T) {
 	missing := []string{"translator.base_url", "translator.model", "media_roots"}
-	a := api{handler: NewHandler(Options{AllowedHosts: testHosts, Static: testFS, Missing: missing})}
+	a := api{handler: loggedIn(t, Options{AllowedHosts: testHosts, Static: testFS, Missing: missing})}
 	code, body := a.do(t, http.MethodPost, "/api/translations", `{"path": "/m/a.mkv"}`)
 	if code != http.StatusServiceUnavailable || !slices.Equal(body.Missing, missing) || body.Error == "" {
 		t.Errorf("POST = %d %+v", code, body)

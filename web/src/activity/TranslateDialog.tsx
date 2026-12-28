@@ -1,7 +1,7 @@
 import { type FormEvent, useId, useRef, useState } from "react";
 import { api } from "../api";
 import { Dialog, DialogButtons } from "../layout/Dialog";
-import { errorMessage } from "./messages";
+import { errorMessage } from "../messages";
 import styles from "./TranslateDialog.module.css";
 
 type Props = {

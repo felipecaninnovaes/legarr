@@ -4,9 +4,9 @@ Legendas **pt-BR** para a sua biblioteca do **Sonarr** e do **Radarr**, mesmo qu
 
 Muitos lançamentos, principalmente de anime, não têm legenda em português, e ferramentas como o [Bazarr](https://github.com/morpheus65535/bazarr) não encontram nada para baixar. O legarr verifica se o vídeo já tem legenda pt-BR. Se não tiver, ele **traduz uma legenda que o arquivo já tem** (por exemplo, a faixa em inglês embutida no MKV) com um provedor de tradução plugável, que pode ser um LLM local via Ollama ou qualquer API compatível com OpenAI. A interface web segue o visual das *arr.
 
-> **Status:** em desenvolvimento inicial. Já existem o núcleo de tradução por arquivo, disparado pela API HTTP ou pelo webhook do Sonarr/Radarr, a fila e o histórico persistentes, a imagem Docker e a primeira tela da UI, Atividade.
+> **Status:** em desenvolvimento inicial. Já existem o núcleo de tradução por arquivo, disparado pela API HTTP ou pelo webhook do Sonarr/Radarr, a fila e o histórico persistentes, a imagem Docker e a UI com login, Atividade e Segurança.
 
-> **Segurança:** a API ainda não tem autenticação. Qualquer pessoa na rede local pode ver os caminhos dos vídeos, pedir e cancelar traduções e limpar o histórico. Não exponha a porta à internet.
+> **Segurança:** o legarr pede login. Crie a conta logo após a primeira subida e **antes** de expor o legarr à internet: até lá, qualquer pessoa na rede local pode criá-la. Veja [Conta e acesso](#conta-e-acesso).
 
 ## Instalação com Docker
 
@@ -18,7 +18,7 @@ mv docker-compose.example.yml docker-compose.yml   # troque /caminho/da/midia
 docker compose up -d                               # http://localhost:6868
 ```
 
-Na primeira subida, o legarr cria `./config/config.yaml` e sobe "não configurado" até você informar o provedor de tradução (veja [Configuração](#configuração)). Depois de editar o arquivo, rode `docker compose restart legarr`.
+Abra `http://<IP do servidor>:6868` e crie o usuário e a senha. Na primeira subida, o legarr cria `./config/config.yaml` e sobe "não configurado" até você informar o provedor de tradução (veja [Configuração](#configuração)). Depois de editar o arquivo, rode `docker compose restart legarr`.
 
 - **`PUID`/`PGID`** (padrão `1000`): o usuário que roda o legarr e é dono das legendas e do `/config`. Use os mesmos do Sonarr/Radarr, para que eles e o player leiam e removam as legendas sem erro de permissão. O container sobe como root só para ajustar esse usuário e o dono do `/config`; a mídia nunca tem o dono alterado. `PUID=0` funciona, mas roda o legarr como root: evite. Valor que não seja um inteiro não negativo impede a subida.
 - **Mídia no mesmo caminho das *arr.** Monte a biblioteca no mesmo caminho que o Sonarr/Radarr usam (no exemplo, `/data`) e aponte `LEGARR_MEDIA_ROOTS` para ele. Assim o caminho que chega pelo webhook já vale no legarr, sem `path_mappings`. Se os caminhos forem diferentes, use `path_mappings` na instância.
@@ -51,7 +51,78 @@ Requer `ffmpeg`/`ffprobe` no `PATH` (o `devbox shell` já inclui).
 
 ## Configuração
 
-Na primeira subida, o legarr cria `$LEGARR_CONFIG_DIR/config.yaml` (padrão `/config`) com os valores padrão comentados e permissão `0600`. Enquanto faltarem `translator.base_url`, `translator.model` ou `media_roots`, ele sobe em modo "não configurado", e `POST /api/translations` responde `503` com a lista do que falta. Edite o arquivo e reinicie. Toda chave, exceto `instances`, tem uma variável de ambiente equivalente, que tem precedência sobre o arquivo: veja [.env.example](.env.example) e o [ADR 0004](docs/adr/0004-config-file-yaml.md). As instâncias do Sonarr e do Radarr só existem no arquivo ([ADR 0005](docs/adr/0005-arr-instances-in-config-file.md)).
+Na primeira subida, o legarr cria `$LEGARR_CONFIG_DIR/config.yaml` (padrão `/config`) com os valores padrão comentados e permissão `0600`. Enquanto faltarem `translator.base_url`, `translator.model` ou `media_roots`, ele sobe em modo "não configurado", e `/api/translations` responde `503` com a lista do que falta. Edite o arquivo e reinicie. Toda chave, exceto `instances`, tem uma variável de ambiente equivalente, que tem precedência sobre o arquivo: veja [.env.example](.env.example) e o [ADR 0004](docs/adr/0004-config-file-yaml.md). As instâncias do Sonarr e do Radarr só existem no arquivo ([ADR 0005](docs/adr/0005-arr-instances-in-config-file.md)).
+
+## Conta e acesso
+
+No primeiro acesso, a UI pede um usuário e uma senha (de 8 a 128 caracteres). Existe uma única conta. O legarr só aceita criá-la a partir da rede local: um IP privado, de loopback ou link-local. O Tailscale (`100.64.0.0/10`) não conta; use o IP da rede local nessa hora.
+
+> **Docker:** em algumas instalações (Docker rootless, ou acesso por IPv6 a um container que só tem IPv4), uma conexão de fora chega com o IP do gateway do Docker e parece local. Não conte só com essa checagem: crie a conta com a porta ainda fechada para a internet.
+
+- **Sessão:** dura 30 dias sem uso. **Sair**, no menu, encerra a atual.
+- **Configurações → Segurança:** troca o usuário e a senha, mostra e renova a API key e encerra todas as sessões.
+- **Senha errada:** após 5 erros em 1 minuto, o IP espera até a janela passar.
+- **HTTP puro:** a senha, o cookie e a API key passam em texto claro na rede. Fora da rede local, use HTTPS em um proxy reverso.
+- **Um só endereço:** se você entrar por `https://` e depois por `http://` no mesmo nome, o navegador recusa o cookie novo. Além disso, os cookies não separam portas: outros serviços no mesmo IP também recebem o do legarr, como já acontece entre as *arr.
+
+### Esqueci a senha
+
+```bash
+docker exec legarr legarr reset-auth && docker restart legarr
+```
+
+**Se o legarr estiver exposto à internet, feche o acesso externo antes** e só reabra depois de criar a conta nova, porque o reset reabre o primeiro acesso.
+
+Fora do Docker, rode `legarr reset-auth` com o mesmo `LEGARR_CONFIG_DIR` e reinicie o legarr. Na subida seguinte, a conta e as sessões são apagadas e a UI volta ao primeiro acesso. A fila, o histórico e a API key continuam.
+
+### Atrás de um proxy reverso
+
+Crie a conta pela rede local antes de publicar o endereço. O proxy precisa enviar:
+
+| Cabeçalho | Para quê |
+|---|---|
+| `Host` original | conferir a origem das chamadas; o nome público precisa estar em `LEGARR_ALLOWED_HOSTS` |
+| `X-Forwarded-Proto` | marcar o cookie como `Secure` em HTTPS |
+| `X-Forwarded-For` | recusar a criação da conta por quem vem da internet |
+| `X-Api-Key` | repassado sem mudança, se algum script usar o domínio |
+
+Exemplo com nginx, com `LEGARR_ALLOWED_HOSTS=legarr.exemplo.com` no legarr:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name legarr.exemplo.com;
+    # ssl_certificate e ssl_certificate_key
+
+    location / {
+        proxy_pass http://legarr:6868;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+```
+
+O Caddy e o Traefik já enviam esses cabeçalhos. O legarr precisa ficar na raiz de um domínio, e não em um subcaminho.
+
+**Limite de tentativas:** o legarr conta os erros pelo IP da conexão, que atrás de um proxy é sempre o do proxy. Quem errar a senha de fora pode bloquear novos logins de todos que passam por ele. As sessões abertas e o acesso direto pela rede local continuam.
+
+### fail2ban
+
+Cada falha de login gera uma linha estável no log:
+
+```
+2026/12/28 10:00:00 WARN login failed ip=192.168.0.20 reason=bad_credentials
+```
+
+`reason` é `bad_credentials` ou `rate_limited`. O usuário e a senha digitados nunca aparecem. Filtro:
+
+```ini
+[Definition]
+failregex = WARN login failed ip=<HOST> reason=
+```
+
+**Atrás de um proxy, não use esse filtro:** o IP seria o do proxy, e o fail2ban o baniria. Leia o log do proxy, com as respostas `401` e `429` a `POST /api/auth/login`.
 
 ## Interface web
 
@@ -66,19 +137,25 @@ O legarr não abre dentro de um iframe (por exemplo, em painéis como o Organizr
 
 ## Traduzindo um vídeo pela API
 
+A API exige a API key, que está em **Configurações → Segurança**, no cabeçalho `X-Api-Key`. Ela só dá acesso a `/api/translations`, e nunca vai na URL.
+
 ```bash
+export LEGARR_API_KEY=<API key>
 curl -s -X POST localhost:6868/api/translations \
+  -H "X-Api-Key: $LEGARR_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"path": "/tv/Show/Season 01/Show S01E01.mkv"}'
 # → 202 {"id": "3f9c…", "status": "queued", ...}
 
-curl -s localhost:6868/api/translations/3f9c…
+curl -s -H "X-Api-Key: $LEGARR_API_KEY" localhost:6868/api/translations/3f9c…
 # → {"status": "done", "output": "/tv/Show/Season 01/Show S01E01.pt-BR.srt", "source": {"language": "eng", "kind": "embedded", "track": 2}, ...}
 ```
 
 O caminho precisa estar dentro de `media_roots`. Os jobs terminam como `done`, `skipped` (por exemplo, `already_has_portuguese`, `no_source` ou `output_exists`), `failed` (por exemplo, `invalid_path` ou `interrupted`) ou `canceled`, e o campo `reason` traz o motivo quando há um. O legarr nunca altera o vídeo nem legendas existentes: ele só cria `<vídeo>.pt-BR.srt|ass`.
 
 ### Fila e histórico
+
+Todas as chamadas exigem a API key. Sem ela, a resposta é `401`.
 
 | Chamada | Faz |
 |---|---|
@@ -91,7 +168,7 @@ O caminho precisa estar dentro de `media_roots`. Os jobs terminam como `done`, `
 
 Apagar jobs nunca apaga vídeos nem legendas. As chamadas que alteram dados respondem `403` a navegadores vindos de outra origem; `curl` e scripts funcionam normalmente. Com um proxy reverso, preserve o cabeçalho `Host` original, porque em HTTP puro a origem é comparada com ele.
 
-**Acesso por um domínio próprio:** defina `LEGARR_ALLOWED_HOSTS=legarr.exemplo.com` (separe vários por vírgula). Sem isso, `/api/translations` responde `403` a nomes públicos, para que um site malicioso não alcance o legarr apontando o próprio DNS para a sua rede. IPs, `localhost`, nomes sem ponto (como `legarr`) e nomes locais (`.local`, `.lan`, `.home`, `.internal`, `.localdomain`, `.home.arpa`) já funcionam. O webhook não é afetado, pois tem token.
+**Acesso por um domínio próprio:** defina `LEGARR_ALLOWED_HOSTS=legarr.exemplo.com` (separe vários por vírgula). Sem isso, a UI e a API respondem `403` a nomes públicos, para que um site malicioso não alcance o legarr apontando o próprio DNS para a sua rede. IPs, `localhost`, nomes sem ponto (como `legarr`) e nomes locais (`.local`, `.lan`, `.home`, `.internal`, `.localdomain`, `.home.arpa`) já funcionam. O webhook não é afetado, pois tem token.
 
 ### Banco de dados e backup
 
@@ -99,7 +176,8 @@ Os jobs ficam em `$LEGARR_CONFIG_DIR/legarr.db` (SQLite) e sobrevivem a reiníci
 
 - **`/config` precisa ficar em disco local.** As travas do SQLite não são confiáveis em NFS e SMB. A mídia pode ficar na rede.
 - **Um só legarr por `/config`.** Um segundo processo no mesmo banco não sobe.
-- **Backup:** pare o legarr e copie o `/config`. Com ele rodando, a cópia do banco pode sair inconsistente.
+- **Backup:** pare o legarr e copie o `/config`. Com ele rodando, a cópia do banco pode sair inconsistente. Guarde a cópia em local seguro: ela traz a API key e as chaves do `config.yaml`. A senha está lá só como hash.
+- **Voltar a uma versão anterior:** uma atualização pode mudar o banco, e a versão antiga então não sobe. Faça um backup antes de atualizar.
 - **Banco danificado ou de uma versão mais nova:** o legarr não sobe, e o log cita o arquivo e a causa. Ele nunca apaga nem recria o banco: restaure um backup ou mova o arquivo para começar sem histórico.
 
 ### Teste manual com Ollama

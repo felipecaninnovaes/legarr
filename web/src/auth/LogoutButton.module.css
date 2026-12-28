@@ -1,0 +1,15 @@
+.logout {
+  padding: 16px 20px;
+}
+
+.logout p {
+  margin: 8px 0 0;
+  color: var(--danger);
+}
+
+@media (max-width: 760px) {
+  .logout {
+    margin-left: auto;
+    padding: 0 9px;
+  }
+}

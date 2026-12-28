@@ -138,7 +138,7 @@ func TestUnknownID(t *testing.T) {
 
 // CA21
 func TestUnconfigured(t *testing.T) {
-	a := api{handler: NewHandler(Options{AllowedHosts: testHosts, Static: testFS, Missing: []string{"media_roots"}})}
+	a := api{handler: loggedIn(t, Options{AllowedHosts: testHosts, Static: testFS, Missing: []string{"media_roots"}})}
 	for _, r := range newRoutes("x") {
 		if code, b := a.do(t, r[0], r[1], ""); code != http.StatusServiceUnavailable || !slices.Equal(b.Missing, []string{"media_roots"}) {
 			t.Errorf("%s %s = %d %+v", r[0], r[1], code, b)
@@ -164,7 +164,7 @@ func (brokenService) Delete(context.Context, string) error        { return errIn
 func (brokenService) DeleteFinished(context.Context) (int, error) { return 0, errInternal }
 
 func TestActionStoreFailure(t *testing.T) {
-	a := api{handler: NewHandler(Options{AllowedHosts: testHosts, Static: testFS, Translations: brokenService{}})}
+	a := api{handler: loggedIn(t, Options{AllowedHosts: testHosts, Static: testFS, Translations: brokenService{}})}
 	routes := append(newRoutes("x")[:4], [2]string{http.MethodGet, "/api/translations?state=finished"})
 	for _, r := range routes {
 		if code, b := a.do(t, r[0], r[1], ""); code != http.StatusInternalServerError || b.Error == "" || strings.Contains(b.Error, "legarr.db") {
@@ -233,7 +233,7 @@ func TestHost(t *testing.T) {
 		}
 	}
 	svc := newAPIWithStore(t, st, stubRunner{}, nil).svc
-	h := NewHandler(Options{Static: testFS, Translations: svc, AllowedHosts: []string{"Legarr.Example.org"}})
+	h := loggedIn(t, Options{Static: testFS, Translations: svc, AllowedHosts: []string{"Legarr.Example.org"}})
 	do := func(method, target, host string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, target, nil)
 		req.Host = host
