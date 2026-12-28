@@ -9,3 +9,4 @@ Uma pasta por mudança: `NNNN-slug/` com `spec.md` (o quê/por quê), `plan.md` 
 | [0003](0003-docker-image/spec.md) | Imagem Docker publicada no GHCR | implementada |
 | [0004](0004-job-persistence-activity/spec.md) | Persistência de jobs e tela de Atividade | implementada |
 | [0005](0005-authentication/spec.md) | Autenticação da UI e da API | implementada |
+| [0006](0006-trusted-proxies/spec.md) | Proxies confiáveis e limite de tentativas por bloco IPv6 | aprovada |
