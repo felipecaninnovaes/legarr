@@ -8,7 +8,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova. Tu
   - Teste: `limiter_test.go::TestLimiterBlocks` (CA8 e CA9 no limitador: mesmo `/64`, `/64` vizinho, IPv4 mapeado, devolução da vaga por outro endereço do bloco); `TestLimiterMemory` com um bloco por tentativa
   - Verificar: `just test internal/auth`
 
-- [ ] **T2** — `httpapi`: lista de proxies confiáveis e IP do cliente
+- [x] **T2** — `httpapi`: lista de proxies confiáveis e IP do cliente
   - Requisitos: R1, R2, R3, R4, R5
   - Arquivos: `internal/httpapi/{clientip.go,clientip_test.go}`
   - Teste: `TestParseTrustedProxies` (CA1, CA2; bits de host, itens vazios e repetidos, zona, blocos mapeados), `TestClientIP` (CA3–CA5; zona, conexão desconhecida); `TestFromLocalNetwork` sem alteração
