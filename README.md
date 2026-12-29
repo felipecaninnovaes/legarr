@@ -61,7 +61,7 @@ No primeiro acesso, a UI pede um usuário e uma senha (de 8 a 128 caracteres). E
 
 - **Sessão:** dura 30 dias sem uso. **Sair**, no menu, encerra a atual.
 - **Configurações → Segurança:** troca o usuário e a senha, mostra e renova a API key e encerra todas as sessões.
-- **Senha errada:** após 5 erros em 1 minuto, o IP espera até a janela passar.
+- **Senha errada:** após 5 erros em 1 minuto, o IP espera até a janela passar. Em IPv6, conta o bloco `/64` inteiro. Atrás de um proxy, configure [`LEGARR_TRUSTED_PROXIES`](#proxies-confiáveis).
 - **HTTP puro:** a senha, o cookie e a API key passam em texto claro na rede. Fora da rede local, use HTTPS em um proxy reverso.
 - **Um só endereço:** se você entrar por `https://` e depois por `http://` no mesmo nome, o navegador recusa o cookie novo. Além disso, os cookies não separam portas: outros serviços no mesmo IP também recebem o do legarr, como já acontece entre as *arr.
 
@@ -83,7 +83,7 @@ Crie a conta pela rede local antes de publicar o endereço. O proxy precisa envi
 |---|---|
 | `Host` original | conferir a origem das chamadas; o nome público precisa estar em `LEGARR_ALLOWED_HOSTS` |
 | `X-Forwarded-Proto` | marcar o cookie como `Secure` em HTTPS |
-| `X-Forwarded-For` | recusar a criação da conta por quem vem da internet |
+| `X-Forwarded-For` | recusar a criação da conta por quem vem da internet e, com `LEGARR_TRUSTED_PROXIES`, saber o IP de cada cliente |
 | `X-Api-Key` | repassado sem mudança, se algum script usar o domínio |
 
 Exemplo com nginx, com `LEGARR_ALLOWED_HOSTS=legarr.exemplo.com` no legarr:
@@ -105,7 +105,49 @@ server {
 
 O Caddy e o Traefik já enviam esses cabeçalhos. O legarr precisa ficar na raiz de um domínio, e não em um subcaminho.
 
-**Limite de tentativas:** o legarr conta os erros pelo IP da conexão, que atrás de um proxy é sempre o do proxy. Quem errar a senha de fora pode bloquear novos logins de todos que passam por ele. As sessões abertas e o acesso direto pela rede local continuam.
+### Proxies confiáveis
+
+Atrás de um proxy, toda conexão chega com o IP dele. Sem configuração, quem erra a senha de fora bloqueia novos logins de todos que passam pelo proxy, e o log só mostra o IP do proxy. Para o legarr usar o IP de cada cliente, diga qual é o seu proxy:
+
+```bash
+LEGARR_TRUSTED_PROXIES=172.30.0.2
+```
+
+Aceita IPs e blocos CIDR, IPv4 e IPv6, separados por vírgula ou espaço. Nomes não valem. Com um item inválido, ou um bloco `/0`, o legarr não sobe. O IP do cliente vem só do `X-Forwarded-For`, e só quando a conexão chega de um desses endereços.
+
+**Declare apenas o seu proxy.** Quem conecta de um endereço confiável pode inventar o próprio IP e escapar do limite de senhas. Evite blocos amplos, como `172.16.0.0/12` ou a rede de casa inteira.
+
+**No Docker**, o mais seguro é um IP fixo para o proxy, em uma rede só dele e do legarr:
+
+```yaml
+services:
+  proxy:
+    networks:
+      proxy:
+        ipv4_address: 172.30.0.2
+  legarr:
+    environment:
+      LEGARR_TRUSTED_PROXIES: 172.30.0.2
+    networks: [proxy]
+networks:
+  proxy:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+```
+
+Para ver os IPs e a sub-rede de uma rede que já existe:
+
+```bash
+docker network inspect <rede> --format '{{range .IPAM.Config}}{{.Subnet}} gateway {{.Gateway}}{{"\n"}}{{end}}{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}'
+```
+
+- **Sub-rede inteira:** ela inclui o gateway do Docker. Use-a só se a porta do legarr não estiver publicada (sem `ports:`), para que apenas o proxy o alcance.
+- **Gateway:** dependendo da instalação, conexões de fora chegam com o IP dele, e confiar nele é confiar em todas. Se o proxy roda no próprio host, e não em um container, é esse IP que o legarr vê. Nesse caso, publique a porta só para o host (`127.0.0.1:6868:6868`) antes de declará-lo.
+- **Proxies em cadeia:** declare todos. Com uma CDN na frente, inclua os blocos dela ou configure o seu proxy para repassar o IP real no `X-Forwarded-For`.
+- **Primeiro acesso:** um proxy confiável que não envia `X-Forwarded-For` recebe `403` ao criar a conta.
+
+Para conferir, erre a senha uma vez pelo proxy e veja o log: `login failed ip=` precisa mostrar o IP do seu aparelho. Se o legarr receber um `X-Forwarded-For` de um endereço que não está na lista, avisa uma vez no log, com o IP. Qualquer um pode enviar esse cabeçalho, então só inclua o IP se for mesmo o do seu proxy.
 
 ### fail2ban
 
@@ -122,7 +164,9 @@ Cada falha de login gera uma linha estável no log:
 failregex = WARN login failed ip=<HOST> reason=
 ```
 
-**Atrás de um proxy, não use esse filtro:** o IP seria o do proxy, e o fail2ban o baniria. Leia o log do proxy, com as respostas `401` e `429` a `POST /api/auth/login`.
+**Atrás de um proxy**, configure antes [`LEGARR_TRUSTED_PROXIES`](#proxies-confiáveis) e confira que `ip=` mostra o cliente. Sem isso, o IP é o do proxy, e o fail2ban o baniria.
+
+O bloqueio no firewall só funciona se as conexões do cliente chegam direto à máquina do fail2ban: com uma CDN ou um túnel na frente, elas chegam com outro IP. Se o proxy roda em container, o bloqueio precisa ir para a cadeia `DOCKER-USER` do iptables, porque as portas publicadas não passam pela `INPUT`.
 
 ## Interface web
 

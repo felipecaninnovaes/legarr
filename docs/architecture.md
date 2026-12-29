@@ -18,7 +18,7 @@ Estilo hexagonal: o núcleo não importa adapters; adapters implementam portas d
 |---|---|---|
 | `internal/translation` (núcleo) | Decidir se falta pt-BR, escolher a legenda de origem, traduzir em lotes validados, gravar sem sobrescrever; fila com 1 worker, gravada na porta `Store` a cada mudança de estado; retomar, cancelar e repetir jobs; pedir rescan depois de jobs de webhook | só portas (`Prober`, `Translator`, `Rescanner`, `Store`) e `internal/subtitle` |
 | `internal/subtitle` | Parse e render de SRT e ASS/SSA; separa o texto das tags (marcadores `<N>`) e preserva tempos, cabeçalhos e estilos | stdlib |
-| `internal/auth` | Conta única, hash de senha, sessões, API key, limite de tentativas por IP e pedido de `reset-auth` ([ADR 0009](adr/0009-credentials-and-sessions.md)) | só a porta `Store` |
+| `internal/auth` | Conta única, hash de senha, sessões, API key, limite de tentativas por IP (por `/64` em IPv6) e pedido de `reset-auth` ([ADR 0009](adr/0009-credentials-and-sessions.md)) | só a porta `Store` |
 | `internal/httpapi` | API JSON em `/api/` e SPA (fallback para `index.html`); cookie de sessão, IP do cliente e acesso por rota; webhook das *arr com autenticação por instância | núcleo (interface `Translations`), `internal/auth` (interface `Auth`), `internal/arr` (payload e mapeamentos) |
 | `internal/arr` | Lê o webhook do Sonarr/Radarr, aplica os `path_mappings` e implementa a porta `Rescanner` (`POST /api/v3/command`) | stdlib, HTTP das *arr |
 | `internal/config` | `config.yaml` + variáveis `LEGARR_*` ([ADR 0004](adr/0004-config-file-yaml.md)); `instances` só no arquivo ([ADR 0005](adr/0005-arr-instances-in-config-file.md)) | `goccy/go-yaml` |
@@ -50,8 +50,9 @@ O progresso (`translated_cues`/`total_cues`) e o resultado ficam em `GET /api/tr
 **Listagem e ações** (com sessão ou `X-Api-Key`)**:** `GET /api/translations?state=active|finished`, `POST /api/translations/{id}/cancel`, `POST /api/translations/{id}/retry` e `DELETE /api/translations[/{id}]`. Cancelar o job em andamento encerra o contexto da execução; se a legenda já estiver no lugar, vale `done`. As rotas de `/api/` que alteram dados recusam navegadores de outra origem com `403` (`http.CrossOriginProtection`). Todas as rotas de `/api/`, exceto health e webhook, também recusam um `Host` público que não esteja em `LEGARR_ALLOWED_HOSTS`, contra DNS rebinding. Toda resposta proíbe a exibição em iframe (`denyFraming`). O webhook fica de fora das duas checagens, pois tem token.
 
 **Conta e sessão (`/api/auth/*`):** a tabela `apiRoutes` (`internal/httpapi/server.go`) diz de que credencial cada rota precisa; o valor zero é o mais restrito, uma sessão. As checagens rodam na ordem `Host` → origem → credencial.
-- **Primeiro acesso:** sem conta, `POST /api/auth/setup` cria uma, só a partir da rede local. O IP da conexão e todos os dos cabeçalhos de encaminhamento precisam ser locais: esses cabeçalhos só podem negar o acesso, nunca liberar.
-- **Login:** a tentativa ocupa uma vaga do limite por IP antes do hash e a devolve se a senha estiver certa. O IP é sempre o da conexão, então atrás de um proxy todos dividem o limite.
+- **Primeiro acesso:** sem conta, `POST /api/auth/setup` cria uma, só a partir da rede local. O IP da conexão e todos os dos cabeçalhos de encaminhamento precisam ser locais: esses cabeçalhos só podem negar o acesso, nunca liberar. Um proxy confiável que não envia `X-Forwarded-For` também é recusado.
+- **Login:** a tentativa ocupa uma vaga do limite antes do hash e a devolve se a senha estiver certa.
+- **IP do cliente** (`internal/httpapi/clientip.go`): é o da conexão, a menos que ela venha de um proxy em `LEGARR_TRUSTED_PROXIES`. Nesse caso, é o primeiro endereço do `X-Forwarded-For`, da direita para a esquerda, que não é de um proxy confiável. O limite e a linha `login failed` usam esse IP; só o limitador (`internal/auth`) o agrupa por `/64`.
 - **Sessão:** lida no banco a cada requisição, sem cache. O último uso é gravado, e o cookie reenviado, no máximo uma vez por hora.
 - **Corridas:** toda troca de usuário ou senha grava um hash novo, e criar uma sessão exige que o hash conferido ainda seja o atual. Um login com a senha antiga não sobrevive à troca.
 - **Recuperação:** `legarr reset-auth` só cria `reset-auth.request`, porque o servidor tem a trava exclusiva do banco. A subida apaga a conta e as sessões, remove o arquivo e se recusa a continuar se não conseguir removê-lo.
@@ -66,7 +67,7 @@ O progresso (`translated_cues`/`total_cues`) e o resultado ficam em `GET /api/tr
 | Provedor de tradução | Traduzir as legendas | Bearer token (opcional para Ollama); a chave nunca aparece em logs, erros ou respostas | `LEGARR_TRANSLATOR_*` ou `translator.*` no `config.yaml` |
 | ffprobe/ffmpeg | Inspecionar e extrair faixas | processo local | — |
 
-Servidor HTTP: `LEGARR_ADDR` (padrão `:6868`) e `LEGARR_ALLOWED_HOSTS` (nomes públicos aceitos; vazio por padrão). Configuração: `LEGARR_CONFIG_DIR` (padrão `/config`).
+Servidor HTTP: `LEGARR_ADDR` (padrão `:6868`), `LEGARR_ALLOWED_HOSTS` (nomes públicos aceitos; vazio por padrão) e `LEGARR_TRUSTED_PROXIES` (proxies cujo `X-Forwarded-For` vale; vazio por padrão, e um valor inválido impede a subida). Configuração: `LEGARR_CONFIG_DIR` (padrão `/config`).
 
 ## Distribuição
 A imagem `ghcr.io/felipecaninnovaes/legarr` ([ADR 0006](adr/0006-docker-image-distribution.md)) é construída pelo `Dockerfile` em três estágios: o frontend e o binário Go, compilado por cross-compile, nascem na plataforma do build, e a imagem final é Alpine com `ffmpeg`, `tzdata` e `su-exec`. O container sobe como root só para o `docker/entrypoint.sh`, que valida `PUID`/`PGID`, entrega `$LEGARR_CONFIG_DIR` a esse usuário e faz `exec su-exec` para o legarr, que vira o PID 1 sem root. A mídia nunca tem o dono alterado.
