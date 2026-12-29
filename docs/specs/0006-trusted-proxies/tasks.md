@@ -32,7 +32,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova. Tu
   - Teste: `TestTrustedProxies` (a variável chega ao handler, com e sem configuração), `TestInvalidTrustedProxies` (CA2: `serve` devolve erro com a variável e o item, nada é criado, o `reset-auth` pendente continua, e `resetAuth` funciona)
   - Verificar: `just test cmd/legarr`
 
-- [ ] **T6** — Documentação
+- [x] **T6** — Documentação
   - Requisitos: R11
   - Arquivos: `README.md` (a variável, o IP ou a sub-rede do proxy no Docker com `docker network inspect`, blocos amplos, gateway, como conferir, fail2ban com o IP do cliente), `.env.example`, `CHANGELOG.md`, `docs/architecture.md` (login, primeiro acesso, variáveis), `docs/specs/0005-authentication/spec.md` (histórico: R12 e R13 substituídos em parte)
   - Teste: conferência manual com `just build` e um nginx real na frente: IP no log, limite separado por cliente e aviso sem a variável
@@ -40,3 +40,4 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova. Tu
 
 ## Notas de desvio
 <!-- T#: o que mudou em relação ao plano e por quê -->
+- T6: conferido com um nginx real na mesma máquina, com IPs de loopback como clientes. Rede Docker com IP fixo e fail2ban reais ficaram sem conferência.

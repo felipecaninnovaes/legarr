@@ -151,5 +151,6 @@ O modelo é o das *arr: um usuário único com senha, criado no primeiro acesso,
 | Data | Mudança | Motivo |
 |---|---|---|
 | 2026-12-28 | Criação e aprovação | Entrevista `/spec` |
+| 2026-12-29 | R12 e R13 passam a usar o IP do cliente, e o limite conta por `/64` em IPv6 | Substituídos em parte pela [spec 0006](../0006-trusted-proxies/spec.md) |
 | 2026-12-28 | Questões em aberto resolvidas | `/plan` e ADR 0009 |
 | 2026-12-28 | Status → implementada | PRs #13 (conta, sessões e API key) e #14 (UI e exigência do login) mergeados, com CI verde na `main` |
