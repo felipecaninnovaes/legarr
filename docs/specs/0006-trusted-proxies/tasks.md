@@ -14,7 +14,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova. Tu
   - Teste: `TestParseTrustedProxies` (CA1, CA2; bits de host, itens vazios e repetidos, zona, blocos mapeados), `TestClientIP` (CA3–CA5; zona, conexão desconhecida); `TestFromLocalNetwork` sem alteração
   - Verificar: `just test internal/httpapi`
 
-- [ ] **T3** — `httpapi`: usar o IP do cliente no limite, no log e no primeiro acesso
+- [x] **T3** — `httpapi`: usar o IP do cliente no limite, no log e no primeiro acesso
   - Requisitos: R6, R7, R8, R9
   - Arquivos: `internal/httpapi/{server.go,auth.go,auth_test.go}`
   - Teste: `TestLoginLimitByClient` (CA6, inclusive na troca de senha; CA7, CA8, CA9), `TestLoginFailureClientIP` (CA10), `TestSetupBehindTrustedProxy` (CA11, CA12)
