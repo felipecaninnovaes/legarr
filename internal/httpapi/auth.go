@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/felipecaninnovaes/legarr/internal/auth"
 )
@@ -38,6 +39,8 @@ type Auth interface {
 type authHandler struct {
 	auth    Auth
 	proxies TrustedProxies
+	// warnOnce is shared by the copies of the handler.
+	warnOnce *sync.Once
 }
 
 // require lets a request through to next if it has the credential.
@@ -197,12 +200,27 @@ func (h authHandler) setup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, statusResponse{State: "authenticated", Username: req.Username})
 }
 
+// warnUntrusted tells the operator, once, that X-Forwarded-For is being
+// ignored. Any client can send the header, so the warning must not suggest
+// trusting the address blindly.
+func (h authHandler) warnUntrusted(r *http.Request) {
+	ip := remoteIP(r)
+	if !ip.IsValid() || h.proxies.contains(ip) || len(r.Header.Values("X-Forwarded-For")) == 0 {
+		return
+	}
+	h.warnOnce.Do(func() {
+		slog.Warn("ignoring X-Forwarded-For from an address that is not a trusted proxy; "+
+			"add it to LEGARR_TRUSTED_PROXIES only if it is your own reverse proxy", "ip", ip.String())
+	})
+}
+
 // login handles POST /api/auth/login.
 func (h authHandler) login(w http.ResponseWriter, r *http.Request) {
 	var req credentials
 	if !readJSON(w, r, &req) {
 		return
 	}
+	h.warnUntrusted(r)
 	token, err := h.auth.Login(r.Context(), h.proxies.clientIP(r), req.Username, req.Password)
 	if err != nil {
 		writeAuthError(w, "log in", err)

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 )
 
 // Options configures the root handler.
@@ -80,7 +81,7 @@ func NewHandler(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	t := translationsHandler{svc: o.Translations, missing: o.Missing}
-	a := authHandler{auth: o.Auth, proxies: o.TrustedProxies}
+	a := authHandler{auth: o.Auth, proxies: o.TrustedProxies, warnOnce: &sync.Once{}}
 	// The session cookie is SameSite, but that lets other ports and names of
 	// the same site through, and login needs no cookie at all.
 	sameOrigin := http.NewCrossOriginProtection()
