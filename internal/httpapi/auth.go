@@ -35,7 +35,10 @@ type Auth interface {
 	RenewAPIKey(ctx context.Context) (string, error)
 }
 
-type authHandler struct{ auth Auth }
+type authHandler struct {
+	auth    Auth
+	proxies TrustedProxies
+}
 
 // require lets a request through to next if it has the credential.
 func (h authHandler) require(level access, next http.HandlerFunc) http.HandlerFunc {
@@ -174,7 +177,10 @@ type credentials struct {
 
 // setup handles POST /api/auth/setup, which creates the account.
 func (h authHandler) setup(w http.ResponseWriter, r *http.Request) {
-	if !fromLocalNetwork(r) {
+	// A trusted proxy that does not say who called it could be hiding
+	// someone from the internet.
+	hidden := h.proxies.contains(remoteIP(r)) && len(r.Header.Values("X-Forwarded-For")) == 0
+	if hidden || !fromLocalNetwork(r) {
 		writeError(w, http.StatusForbidden, "the account can only be created from the local network")
 		return
 	}
@@ -197,7 +203,7 @@ func (h authHandler) login(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	token, err := h.auth.Login(r.Context(), remoteIP(r), req.Username, req.Password)
+	token, err := h.auth.Login(r.Context(), h.proxies.clientIP(r), req.Username, req.Password)
 	if err != nil {
 		writeAuthError(w, "log in", err)
 		return
@@ -236,7 +242,7 @@ func (h authHandler) changeAccount(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	err := h.auth.ChangeAccount(r.Context(), remoteIP(r), sessionToken(r), req.CurrentPassword,
+	err := h.auth.ChangeAccount(r.Context(), h.proxies.clientIP(r), sessionToken(r), req.CurrentPassword,
 		auth.Change{Username: req.Username, Password: req.Password})
 	if errors.Is(err, auth.ErrBadCredentials) {
 		// Not 401, which tells the UI that the session is over.

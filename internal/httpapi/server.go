@@ -26,6 +26,9 @@ type Options struct {
 	// Auth decides who may call the API. Without it, only what needs no
 	// credential answers.
 	Auth Auth
+	// TrustedProxies tell who the client is in X-Forwarded-For. Without
+	// them the client is whoever connects.
+	TrustedProxies TrustedProxies
 }
 
 // access is the credential a route needs. The zero value is the strictest,
@@ -77,7 +80,7 @@ func NewHandler(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	t := translationsHandler{svc: o.Translations, missing: o.Missing}
-	a := authHandler{auth: o.Auth}
+	a := authHandler{auth: o.Auth, proxies: o.TrustedProxies}
 	// The session cookie is SameSite, but that lets other ports and names of
 	// the same site through, and login needs no cookie at all.
 	sameOrigin := http.NewCrossOriginProtection()

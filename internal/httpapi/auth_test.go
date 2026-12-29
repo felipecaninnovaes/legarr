@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,7 @@ const (
 // authAPI serves a handler with the real auth service.
 type authAPI struct {
 	handler http.Handler
+	svc     *auth.Service
 	store   *sqlite.Store
 	logs    *bytes.Buffer
 }
@@ -35,8 +37,19 @@ type authAPI struct {
 func newAuthAPI(t *testing.T) authAPI {
 	t.Helper()
 	a := authAPI{store: newStore(t), logs: &bytes.Buffer{}}
-	svc := auth.New(a.store, slog.New(slog.NewTextHandler(a.logs, nil)))
-	a.handler = NewHandler(Options{Static: testFS, AllowedHosts: testHosts, Auth: svc})
+	a.svc = auth.New(a.store, slog.New(slog.NewTextHandler(a.logs, nil)))
+	a.handler = NewHandler(Options{Static: testFS, AllowedHosts: testHosts, Auth: a.svc})
+	return a
+}
+
+// trusting is a with a new handler that trusts proxies.
+func (a authAPI) trusting(t *testing.T, proxies string) authAPI {
+	t.Helper()
+	trusted, err := ParseTrustedProxies(proxies)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.handler = NewHandler(Options{Static: testFS, AllowedHosts: testHosts, Auth: a.svc, TrustedProxies: trusted})
 	return a
 }
 
@@ -233,6 +246,99 @@ func TestLoginFailure(t *testing.T) {
 	logs := a.logs.String()
 	if n := strings.Count(logs, `msg="login failed" ip=192.168.0.10 reason=`); n != 6 || strings.Count(logs, "\n") != 6 || strings.Contains(logs, "typed") {
 		t.Errorf("logs:\n%s", logs)
+	}
+}
+
+const (
+	proxyBlock = "10.1.0.0/16"
+	proxyConn  = "10.1.0.2:5000"
+	wrongBody  = `{"username":"ana","password":"wrong"}`
+)
+
+// CA6, CA7, CA8, CA9 of spec 0006: five failures from the clients in turns,
+// then who is blocked and who is not.
+func TestLoginLimitByClient(t *testing.T) {
+	direct := func(ip string) []string {
+		return []string{"Remote", netip.AddrPortFrom(netip.MustParseAddr(ip), 5000).String()}
+	}
+	proxied := func(ip string) []string { return []string{"Remote", proxyConn, "X-Forwarded-For", ip} }
+	untrusted := func(ip string) []string { return []string{"Remote", "192.168.0.10:5000", "X-Forwarded-For", ip} }
+	block := []string{"2001:db8:0:1::1", "2001:db8:0:1::2", "2001:db8:0:1::3", "2001:db8:0:1:ffff::4", "2001:db8:0:1::5"}
+	for _, tt := range []struct {
+		name     string
+		from     func(ip string) []string
+		failures []string
+		blocked  string
+		free     string // "" if nobody else can get in this way
+	}{
+		{"proxied", proxied, []string{"203.0.113.5"}, "203.0.113.5", "203.0.113.6"},
+		{"forged header", untrusted, []string{"203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4", "203.0.113.5"}, "203.0.113.6", ""},
+		{"forged first item", proxied, []string{"198.51.100.1, 203.0.113.5", "198.51.100.2, 203.0.113.5"}, "198.51.100.3, 203.0.113.5", "198.51.100.1, 203.0.113.6"},
+		{"IPv6", direct, block, "2001:db8:0:1::9", "2001:db8:0:2::1"},
+		{"IPv6 proxied", proxied, block, "2001:db8:0:1::9", "2001:db8:0:2::1"},
+		{"mapped IPv4", direct, []string{"::ffff:203.0.113.5"}, "203.0.113.5", "203.0.113.6"},
+		{"mapped IPv4 proxied", proxied, []string{"::ffff:203.0.113.5"}, "203.0.113.5", "203.0.113.6"},
+	} {
+		for _, action := range []struct{ method, target, wrong, right string }{
+			{http.MethodPost, "/api/auth/login", wrongBody, loginBody},
+			{http.MethodPut, "/api/auth/account", `{"current_password":"wrong","username":"ana"}`, `{"current_password":"correct horse","username":"ana"}`},
+		} {
+			a := withAccount(t).trusting(t, proxyBlock)
+			call := func(body, ip string) *httptest.ResponseRecorder {
+				return a.call(action.method, action.target, body, append(tt.from(ip), cookie(testToken)...)...)
+			}
+			for i := range 5 {
+				if rec := call(action.wrong, tt.failures[i%len(tt.failures)]); rec.Code != http.StatusUnauthorized && rec.Code != http.StatusForbidden {
+					t.Fatalf("%s: %s: failure %d = %d %s", tt.name, action.target, i+1, rec.Code, rec.Body)
+				}
+			}
+			if rec := call(action.right, tt.blocked); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+				t.Errorf("%s: %s: blocked client = %d %s", tt.name, action.target, rec.Code, rec.Body)
+			}
+			if tt.free == "" {
+				continue
+			}
+			if rec := call(action.right, tt.free); rec.Code != http.StatusOK {
+				t.Errorf("%s: %s: another client = %d %s", tt.name, action.target, rec.Code, rec.Body)
+			}
+		}
+	}
+}
+
+// CA10 of spec 0006: the whole address, not its block.
+func TestLoginFailureClientIP(t *testing.T) {
+	a := withAccount(t).trusting(t, proxyBlock)
+	a.call(http.MethodPost, "/api/auth/login", `{"username":"typed-name","password":"typed-password"}`,
+		"Remote", proxyConn, "X-Forwarded-For", "2001:db8:0:1::7")
+	logs := a.logs.String()
+	if !strings.HasSuffix(logs, `msg="login failed" ip=2001:db8:0:1::7 reason=bad_credentials`+"\n") || strings.Count(logs, "\n") != 1 || strings.Contains(logs, "typed") {
+		t.Errorf("logs:\n%s", logs)
+	}
+}
+
+// CA11 of spec 0006. CA12 is TestSetup and TestFromLocalNetwork.
+func TestSetupBehindTrustedProxy(t *testing.T) {
+	a := newAuthAPI(t).trusting(t, proxyBlock+" 203.0.113.9")
+	for _, headers := range [][]string{
+		nil,
+		{"X-Real-IP", "192.168.0.20"},
+		{"Forwarded", "for=192.168.0.20"},
+		{"X-Forwarded-For", ""},
+		{"X-Forwarded-For", "203.0.113.5"},
+		{"X-Forwarded-For", "203.0.113.5, 192.168.0.20"},
+		{"X-Forwarded-For", "192.168.0.20, 203.0.113.5"},
+		{"X-Forwarded-For", "192.168.0.20", "X-Real-IP", "203.0.113.5"},
+		{"X-Forwarded-For", "192.168.0.20", "Forwarded", "for=203.0.113.5"},
+		{"X-Forwarded-For", "192.168.0.20", "Remote", "203.0.113.9:5000"}, // trusted, but public
+	} {
+		rec := a.call(http.MethodPost, "/api/auth/setup", loginBody, append([]string{"Remote", proxyConn}, headers...)...)
+		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "local network") {
+			t.Errorf("%q = %d %s", headers, rec.Code, rec.Body)
+		}
+	}
+	a.wantState(t, "", `{"state":"setup"}`)
+	if rec := a.call(http.MethodPost, "/api/auth/setup", loginBody, "Remote", proxyConn, "X-Forwarded-For", "192.168.0.20"); rec.Code != http.StatusCreated {
+		t.Errorf("local client = %d %s", rec.Code, rec.Body)
 	}
 }
 
