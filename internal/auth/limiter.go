@@ -8,24 +8,36 @@ import (
 )
 
 const (
-	// maxFailures wrong passwords from an IP within window block it until
+	// maxFailures wrong passwords from a client within window block it until
 	// the oldest is a window old.
 	maxFailures = 5
 	window      = time.Minute
-	// maxTracked bounds the memory: the IP idle for longest makes room.
+	// maxTracked bounds the memory: the client idle for longest makes room.
 	maxTracked = 4096
 )
 
-// limiter counts password attempts by IP. The zero value is ready to use.
+// limiter counts password attempts by client. The zero value is ready to use.
 type limiter struct {
 	mu       sync.Mutex
-	attempts map[netip.Addr][]time.Time // oldest first, never empty
+	attempts map[netip.Addr][]time.Time // by clientKey; oldest first, never empty
+}
+
+// clientKey is what ip counts as: its /64 in IPv6, because one client
+// usually has all of it, and the address itself in IPv4.
+func clientKey(ip netip.Addr) netip.Addr {
+	ip = ip.Unmap()
+	if !ip.Is6() {
+		return ip
+	}
+	block, _ := ip.Prefix(64) // 64 always fits, and the zone is dropped
+	return block.Addr()
 }
 
 // take counts an attempt by ip, or returns how long ip has to wait. It runs
 // before the password is checked, so attempts sent at once count too; give
 // the attempt back if the password was right.
 func (l *limiter) take(ip netip.Addr, now time.Time) (wait time.Duration) {
+	ip = clientKey(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	recent := slices.DeleteFunc(l.attempts[ip], func(at time.Time) bool { return now.Sub(at) >= window })
@@ -43,7 +55,7 @@ func (l *limiter) take(ip netip.Addr, now time.Time) (wait time.Duration) {
 	return 0
 }
 
-// makeRoom drops the IPs whose attempts are all old, or else the one idle
+// makeRoom drops the clients whose attempts are all old, or else the one idle
 // for longest.
 func (l *limiter) makeRoom(now time.Time) {
 	var idlest netip.Addr
@@ -63,6 +75,7 @@ func (l *limiter) makeRoom(now time.Time) {
 
 // giveBack forgets the attempt that ip took at the given time.
 func (l *limiter) giveBack(ip netip.Addr, at time.Time) {
+	ip = clientKey(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	attempts := l.attempts[ip]

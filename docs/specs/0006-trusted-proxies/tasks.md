@@ -2,7 +2,7 @@
 
 Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova. Tudo em um PR.
 
-- [ ] **T1** — `auth`: contar o limite por `/64` em IPv6
+- [x] **T1** — `auth`: contar o limite por `/64` em IPv6
   - Requisitos: R7
   - Arquivos: `internal/auth/{limiter.go,limiter_test.go}`
   - Teste: `limiter_test.go::TestLimiterBlocks` (CA8 e CA9 no limitador: mesmo `/64`, `/64` vizinho, IPv4 mapeado, devolução da vaga por outro endereço do bloco); `TestLimiterMemory` com um bloco por tentativa
