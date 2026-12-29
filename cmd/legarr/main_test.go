@@ -290,3 +290,47 @@ func TestAllowedHosts(t *testing.T) {
 		}
 	}
 }
+
+// LEGARR_TRUSTED_PROXIES reaches the handler, with translations enabled or
+// not: a trusted proxy cannot create the account without X-Forwarded-For.
+func TestTrustedProxies(t *testing.T) {
+	ready, _ := configured(t, "http://translator.invalid")
+	for name, dir := range map[string]string{"configured": ready, "unconfigured": t.TempDir()} {
+		for _, tt := range []struct {
+			proxies string
+			want    int
+		}{{" 10.1.0.0/16, 127.0.0.1 ,", http.StatusForbidden}, {"", http.StatusCreated}} {
+			t.Setenv("LEGARR_TRUSTED_PROXIES", tt.proxies)
+			c := &client{t: t, app: startApp(t, dir)}
+			if code, body := c.call(http.MethodPost, "/api/auth/setup", accountBody); code != tt.want {
+				t.Errorf("%s, trusting %q: setup = %d %s, want %d", name, tt.proxies, code, body, tt.want)
+			}
+			if err := c.app.close(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+// CA2 of spec 0006: the start stops before it touches anything, and
+// reset-auth does not care.
+func TestInvalidTrustedProxies(t *testing.T) {
+	for _, item := range []string{"traefik", "10.0.0.0/33", "0.0.0.0/0", "::/0"} {
+		t.Setenv("LEGARR_TRUSTED_PROXIES", "10.0.0.1 "+item)
+		dir := t.TempDir()
+		var stdout, stderr bytes.Buffer
+		if code := resetAuth(dir, &stdout, &stderr); code != 0 {
+			t.Fatalf("reset-auth = %d %s", code, stderr.String())
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		err := serve(ctx, "127.0.0.1:0", dir, static, slog.New(slog.DiscardHandler))
+		cancel()
+		if err == nil || !strings.Contains(err.Error(), "LEGARR_TRUSTED_PROXIES") || !strings.Contains(err.Error(), `"`+item+`"`) {
+			t.Errorf("%s: err = %v", item, err)
+		}
+		files, err := os.ReadDir(dir)
+		if err != nil || len(files) != 1 || files[0].Name() != "reset-auth.request" {
+			t.Errorf("%s: files = %v, %v; want only the pending reset", item, files, err)
+		}
+	}
+}

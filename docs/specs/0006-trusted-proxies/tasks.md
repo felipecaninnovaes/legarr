@@ -26,7 +26,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova. Tu
   - Teste: `TestUntrustedProxyWarning` (CA13; também sem aviso de proxy confiável, sem o cabeçalho e com conexão desconhecida)
   - Verificar: `just test internal/httpapi`
 
-- [ ] **T5** — `main`: ler `LEGARR_TRUSTED_PROXIES` e recusar valor inválido
+- [x] **T5** — `main`: ler `LEGARR_TRUSTED_PROXIES` e recusar valor inválido
   - Requisitos: R1, R2
   - Arquivos: `cmd/legarr/{main.go,main_test.go}`
   - Teste: `TestTrustedProxies` (a variável chega ao handler, com e sem configuração), `TestInvalidTrustedProxies` (CA2: `serve` devolve erro com a variável e o item, nada é criado, o `reset-auth` pendente continua, e `resetAuth` funciona)

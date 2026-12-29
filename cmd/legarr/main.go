@@ -129,6 +129,11 @@ func (a *app) close() error { return a.store.Close() }
 // and wires the adapters. The database opens even while legarr is
 // unconfigured, so a problem with it shows on the first start.
 func newApp(ctx context.Context, configDir string, static fs.FS, log *slog.Logger) (*app, error) {
+	// First, so that a mistake here changes nothing on disk.
+	proxies, err := httpapi.ParseTrustedProxies(os.Getenv("LEGARR_TRUSTED_PROXIES"))
+	if err != nil {
+		return nil, fmt.Errorf("LEGARR_TRUSTED_PROXIES: %w", err)
+	}
 	cfg, created, err := config.Load(configDir)
 	if err != nil {
 		return nil, err
@@ -148,10 +153,12 @@ func newApp(ctx context.Context, configDir string, static fs.FS, log *slog.Logge
 	}
 	hosts := strings.FieldsFunc(os.Getenv("LEGARR_ALLOWED_HOSTS"), func(r rune) bool { return r == ',' || r == ' ' })
 	instances, rescanners := arrInstances(cfg.Instances)
+	options := httpapi.Options{Static: static, AllowedHosts: hosts, TrustedProxies: proxies, Auth: account, Instances: instances}
 	if missing := cfg.Missing(); len(missing) > 0 {
 		log.Warn("legarr is not configured; translations are disabled", "missing", missing, "path", path)
+		options.Missing = missing
 		return &app{
-			handler: httpapi.NewHandler(httpapi.Options{Static: static, AllowedHosts: hosts, Auth: account, Missing: missing, Instances: instances}),
+			handler: httpapi.NewHandler(options),
 			store:   store,
 		}, nil
 	}
@@ -175,8 +182,9 @@ func newApp(ctx context.Context, configDir string, static fs.FS, log *slog.Logge
 	log.Info("translations enabled",
 		"media_roots", cfg.MediaRoots, "source_languages", cfg.SourceLanguages,
 		"base_url", tr.BaseURL, "model", tr.Model, "batch_size", tr.BatchSize, "instances", names)
+	options.Translations = svc
 	return &app{
-		handler: httpapi.NewHandler(httpapi.Options{Static: static, AllowedHosts: hosts, Auth: account, Translations: svc, Instances: instances}),
+		handler: httpapi.NewHandler(options),
 		service: svc,
 		store:   store,
 	}, nil
