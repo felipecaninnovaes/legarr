@@ -342,6 +342,42 @@ func TestSetupBehindTrustedProxy(t *testing.T) {
 	}
 }
 
+// CA13 of spec 0006
+func TestUntrustedProxyWarning(t *testing.T) {
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(old)
+
+	login := func(a authAPI, headers ...string) {
+		t.Helper()
+		if rec := a.call(http.MethodPost, "/api/auth/login", loginBody, headers...); rec.Code != http.StatusOK {
+			t.Fatalf("login = %d %s", rec.Code, rec.Body)
+		}
+	}
+	a := withAccount(t).trusting(t, proxyBlock)
+	login(a)
+	login(a, "Remote", proxyConn, "X-Forwarded-For", "203.0.113.5")
+	login(a, "Remote", "@", "X-Forwarded-For", "203.0.113.5")
+	a.call(http.MethodGet, "/api/auth/status", "", "X-Forwarded-For", "203.0.113.5")
+	if logs.Len() > 0 {
+		t.Errorf("unexpected warning:\n%s", logs.String())
+	}
+
+	for _, proxies := range []string{proxyBlock, ""} {
+		logs.Reset()
+		a := a.trusting(t, proxies)
+		for _, remote := range []string{"192.168.0.10:5000", "192.168.0.10:5001", "192.168.0.11:5000"} {
+			login(a, "Remote", remote, "X-Forwarded-For", "203.0.113.5")
+		}
+		got := logs.String()
+		if strings.Count(got, "\n") != 1 || !strings.Contains(got, "level=WARN") || !strings.Contains(got, "ip=192.168.0.10") ||
+			!strings.Contains(got, "LEGARR_TRUSTED_PROXIES") || strings.Contains(got, "203.0.113.5") || strings.Contains(got, "login failed") {
+			t.Errorf("trusting %q, logs:\n%s", proxies, got)
+		}
+	}
+}
+
 // CA17
 func TestChangeAccount(t *testing.T) {
 	a := withAccount(t)

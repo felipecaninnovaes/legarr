@@ -20,7 +20,7 @@ Cada tarefa: um commit, `just check` verde ao terminar, um teste que a prova. Tu
   - Teste: `TestLoginLimitByClient` (CA6, inclusive na troca de senha; CA7, CA8, CA9), `TestLoginFailureClientIP` (CA10), `TestSetupBehindTrustedProxy` (CA11, CA12)
   - Verificar: `just test internal/httpapi`
 
-- [ ] **T4** — `httpapi`: avisar uma vez sobre um `X-Forwarded-For` ignorado
+- [x] **T4** — `httpapi`: avisar uma vez sobre um `X-Forwarded-For` ignorado
   - Requisitos: R10
   - Arquivos: `internal/httpapi/{auth.go,auth_test.go}`
   - Teste: `TestUntrustedProxyWarning` (CA13; também sem aviso de proxy confiável, sem o cabeçalho e com conexão desconhecida)
