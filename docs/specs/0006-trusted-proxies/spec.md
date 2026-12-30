@@ -1,6 +1,6 @@
 # 0006 — Proxies confiáveis e limite de tentativas por bloco IPv6
 
-- **Status:** aprovada
+- **Status:** implementada
 - **Autor:** Felipe Canin Novaes
 - **Data:** 2026-12-28
 - **ADRs relacionados:** [0004](../../adr/0004-config-file-yaml.md), [0009](../../adr/0009-credentials-and-sessions.md)
@@ -123,3 +123,4 @@ Nenhuma.
 | Data | Mudança | Motivo |
 |---|---|---|
 | 2026-12-28 | Criação e aprovação | Entrevista `/spec` |
+| 2026-12-30 | Status → implementada | PR #18 mergeado, com CI verde na `main` |
