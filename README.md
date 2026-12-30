@@ -134,6 +134,7 @@ networks:
     ipam:
       config:
         - subnet: 172.30.0.0/24
+          ip_range: 172.30.0.128/25 # os IPs automáticos saem daqui, e o do proxy fica livre
 ```
 
 Para ver os IPs e a sub-rede de uma rede que já existe:
