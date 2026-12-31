@@ -27,6 +27,8 @@ Abra `http://<IP do servidor>:6868` e crie o usuário e a senha. Na primeira sub
 - **Saúde:** a imagem tem `HEALTHCHECK` (`legarr healthcheck`, que consulta `GET /api/health`), visível em `docker ps`.
 - **Proveniência:** `gh attestation verify oci://ghcr.io/felipecaninnovaes/legarr:latest --owner felipecaninnovaes`.
 
+**Já usa o Sonarr ou o Radarr?** Se você tem um agente de IA com acesso ao servidor, cole nele o [prompt de instalação](docs/install-prompt.md). Ele levanta a sua configuração, propõe um plano e espera o seu "ok" antes de mudar algo.
+
 Para construir e testar a imagem localmente: `just docker-smoke`.
 
 ## Rodando localmente
