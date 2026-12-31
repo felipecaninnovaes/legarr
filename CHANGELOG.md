@@ -6,6 +6,8 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 
 <!-- Seções possíveis: Added, Changed, Deprecated, Removed, Fixed, Security -->
 
+## [0.2.0] - 2026-12-30
+
 ### Added
 - Login: no primeiro acesso, a UI pede para criar um usuário e uma senha, o que só é aceito a partir da rede local. A sessão dura 30 dias sem uso e sobrevive a reinícios.
 - Configurações → **Segurança**: troca de usuário e senha, API key (ver, copiar e renovar) e **Sair de todos os dispositivos**.
@@ -43,5 +45,6 @@ Todas as mudanças relevantes para usuários deste projeto. Formato baseado em [
 - Subcomando `legarr healthcheck`, que sai com `0` se `GET /api/health` responder `200`.
 - O log de subida mostra a versão (`version=`), e o encerramento limpo registra `legarr stopped`.
 
-[Unreleased]: https://github.com/felipecaninnovaes/legarr/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/felipecaninnovaes/legarr/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/felipecaninnovaes/legarr/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/felipecaninnovaes/legarr/releases/tag/v0.1.0
